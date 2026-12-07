@@ -91,7 +91,7 @@ class _TursoConnWrapper:
         return cur.execute(sql, params)
 
     def commit(self):
-        pass
+        st.cache_data.clear()
 
     def close(self):
         self.client.close()
@@ -102,6 +102,7 @@ def get_db_connection():
         return _TursoConnWrapper(url, token)
     return sqlite3.connect(DB_NAME)
 
+@st.cache_data(ttl=300, show_spinner=False)
 def read_sql_df(query, params=()):
     conn = get_db_connection()
     cur = conn.cursor()
@@ -111,10 +112,10 @@ def read_sql_df(query, params=()):
     conn.close()
     return pd.DataFrame(rows, columns=cols)
 
+@st.cache_resource(show_spinner=False)
 def init_db():
     conn = get_db_connection()
     c = conn.cursor()
-
     c.execute("""
         CREATE TABLE IF NOT EXISTS team_matches (
             match_id TEXT PRIMARY KEY, date TEXT, competition TEXT, referee TEXT,
@@ -126,7 +127,6 @@ def init_db():
             home_formation TEXT DEFAULT '4-3-3', away_formation TEXT DEFAULT '4-3-3'
         )
     """)
-
     c.execute("""
         CREATE TABLE IF NOT EXISTS player_matches (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -139,14 +139,12 @@ def init_db():
             UNIQUE(match_id, player, squad)
         )
     """)
-
     c.execute("""
         CREATE TABLE IF NOT EXISTS fixtures (
             fixture_key TEXT PRIMARY KEY, date TEXT, time TEXT,
             competition TEXT, home_team TEXT, away_team TEXT, referee TEXT
         )
     """)
-
     c.execute("""
         CREATE TABLE IF NOT EXISTS saved_lineups (
             team TEXT PRIMARY KEY,
@@ -154,9 +152,8 @@ def init_db():
             players_json TEXT
         )
     """)
-
-    conn.commit()
     conn.close()
+    return True
 
 def save_team_default_lineup(team, formation, players_list):
     conn = get_db_connection()
@@ -164,7 +161,9 @@ def save_team_default_lineup(team, formation, players_list):
     c.execute("INSERT OR REPLACE INTO saved_lineups VALUES (?, ?, ?)", (team, formation, json.dumps(players_list)))
     conn.commit()
     conn.close()
+    st.cache_data.clear()
 
+@st.cache_data(ttl=300, show_spinner=False)
 def get_team_default_lineup(team):
     conn = get_db_connection()
     c = conn.cursor()
@@ -180,3 +179,4 @@ def delete_team_default_lineup(team):
     c.execute("DELETE FROM saved_lineups WHERE team = ?", (team,))
     conn.commit()
     conn.close()
+    st.cache_data.clear()
