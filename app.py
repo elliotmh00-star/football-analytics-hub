@@ -409,7 +409,7 @@ elif selected_page == "Results":
     else:
         col_cards = st.container()
 
-def stat_bar_row(label, hv, av, hcol, acol):
+    def stat_bar_row(label, hv, av, hcol, acol):
         tot = max(hv + av, 1)
         hp = (hv / tot) * 100
         ap = (av / tot) * 100
@@ -425,8 +425,8 @@ def stat_bar_row(label, hv, av, hcol, acol):
             f"</div></div>"
         )
 
-        with col_cards:
-            st.subheader(f"📋 {sel_mw_lbl} ({len(df_res)} matches)")
+    with col_cards:
+        st.subheader(f"📋 {sel_mw_lbl} ({len(df_res)} matches)")
         for idx, r in df_res.iterrows():
             hc = get_team_color(r["home_team"], "#0f172a")
             ac = get_team_color(r["away_team"], "#dc2626")
@@ -453,10 +453,10 @@ def stat_bar_row(label, hv, av, hcol, acol):
                 )
                 st.markdown(f"<div style='padding:4px 6px;'>{bars_html}</div>", unsafe_allow_html=True)
 
-        if show_table:
-            with col_tbl:
-                st.subheader(f"📊 {sel_res_comp} Table")
-                standings = {}
+    if show_table:
+        with col_tbl:
+            st.subheader(f"📊 {sel_res_comp} Table")
+            standings = {}
             for _, r in chron.iterrows():
                 ht, at = r["home_team"], r["away_team"]
                 hg, ag = int(r["home_goals"]), int(r["away_goals"])
@@ -505,19 +505,18 @@ def stat_bar_row(label, hv, av, hcol, acol):
             t_df.index = t_df.index + 1
             full_h = (len(t_df) + 1) * 35 + 8
             st.dataframe(t_df, use_container_width=True, height=full_h)
-
-    elif selected_page == "Team Stats":
-        st.title("📈 Team Hit Rates & Last 5 Form")
-        c1, c2, c3 = st.columns(3)
-        df_all = load_team_data(c1.selectbox("Competition", ["All Competitions"] + COMPETITIONS))
-        if df_all.empty:
-            st.stop()
-            sel_team = c2.selectbox("Team", sorted(set(df_all["home_team"]).union(set(df_all["away_team"]))))
-            logs = get_team_match_logs(df_all, sel_team, c3.selectbox("Venue", ["All Games", "Home Only", "Away Only"]))
-            t = st.columns(7)
-            g_ln, sh_ln, sot_ln, cor_ln, fl_ln, crd_ln, off_ln = t[0].number_input("Goals",1,10,1), t[1].number_input("Shots",1,40,12), t[2].number_input("SoT",1,20,4), t[3].number_input("Corners",1,20,5), t[4].number_input("Fouls",1,30,10), t[5].number_input("Cards",1,10,2), t[6].number_input("Offsides",1,15,2)
-            cfg = [("Team Goals", f"{g_ln}+ Goals", g_ln, False), ("BTTS", "BTTS Yes", 1, True), ("Match Goals", "O2.5 Goals", 3, False), ("Team Shots", f"{sh_ln}+ Shots", sh_ln, False), ("Team SoT", f"{sot_ln}+ SoT", sot_ln, False), ("Team Corners", f"{cor_ln}+ Corners", cor_ln, False), ("Team Fouls", f"{fl_ln}+ Fouls", fl_ln, False), ("Team Cards", f"{crd_ln}+ Cards", crd_ln, False), ("Team Offsides", f"{off_ln}+ Offsides", off_ln, False)]
-            st.dataframe(pd.DataFrame([{"Stat": lbl, "Hit Rate": f"{((logs[col]==1 if b else logs[col]>=th).mean()*100):.1f}%", "Avg": f"{logs[col].mean():.2f}", "Last 5": format_form_dots(logs[col], th, b)[0], "Numbers": format_form_dots(logs[col], th, b)[1]} for col, lbl, th, b in cfg]), use_container_width=True, hide_index=True)
+elif selected_page == "Team Stats":
+    st.title("📈 Team Hit Rates & Last 5 Form")
+    c1, c2, c3 = st.columns(3)
+    df_all = load_team_data(c1.selectbox("Competition", ["All Competitions"] + COMPETITIONS))
+    if df_all.empty:
+        st.stop()
+    sel_team = c2.selectbox("Team", sorted(set(df_all["home_team"]).union(set(df_all["away_team"]))))
+    logs = get_team_match_logs(df_all, sel_team, c3.selectbox("Venue", ["All Games", "Home Only", "Away Only"]))
+    t = st.columns(7)
+    g_ln, sh_ln, sot_ln, cor_ln, fl_ln, crd_ln, off_ln = t[0].number_input("Goals",1,10,1), t[1].number_input("Shots",1,40,12), t[2].number_input("SoT",1,20,4), t[3].number_input("Corners",1,20,5), t[4].number_input("Fouls",1,30,10), t[5].number_input("Cards",1,10,2), t[6].number_input("Offsides",1,15,2)
+    cfg = [("Team Goals", f"{g_ln}+ Goals", g_ln, False), ("BTTS", "BTTS Yes", 1, True), ("Match Goals", "O2.5 Goals", 3, False), ("Team Shots", f"{sh_ln}+ Shots", sh_ln, False), ("Team SoT", f"{sot_ln}+ SoT", sot_ln, False), ("Team Corners", f"{cor_ln}+ Corners", cor_ln, False), ("Team Fouls", f"{fl_ln}+ Fouls", fl_ln, False), ("Team Cards", f"{crd_ln}+ Cards", crd_ln, False), ("Team Offsides", f"{off_ln}+ Offsides", off_ln, False)]
+    st.dataframe(pd.DataFrame([{"Stat": lbl, "Hit Rate": f"{((logs[col]==1 if b else logs[col]>=th).mean()*100):.1f}%", "Avg": f"{logs[col].mean():.2f}", "Last 5": format_form_dots(logs[col], th, b)[0], "Numbers": format_form_dots(logs[col], th, b)[1]} for col, lbl, th, b in cfg]), use_container_width=True, hide_index=True)
 
 elif selected_page == "Player Stats":
     st.title("🏃 Player Hit Rates & Last 5 Form")
