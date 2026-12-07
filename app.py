@@ -454,9 +454,9 @@ def stat_bar_row(label, hv, av, hcol, acol):
                 st.markdown(f"<div style='padding:4px 6px;'>{bars_html}</div>", unsafe_allow_html=True)
 
         if show_table:
-        with col_tbl:
-            st.subheader(f"📊 {sel_res_comp} Table")
-            standings = {}
+            with col_tbl:
+                st.subheader(f"📊 {sel_res_comp} Table")
+                standings = {}
             for _, r in chron.iterrows():
                 ht, at = r["home_team"], r["away_team"]
                 hg, ag = int(r["home_goals"]), int(r["away_goals"])
