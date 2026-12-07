@@ -26,28 +26,17 @@ init_db()
 
 st.markdown("""
 <style>
-    header[data-testid="stHeader"] {
-        display: none !important;
-    }
-    .block-container {
-        padding-top: 0.75rem !important;
-    }
+    header[data-testid="stHeader"] { display: none !important; }
+    .block-container { padding-top: 0.75rem !important; }
     div[data-testid="stVerticalBlock"] > div:has(iframe[title="streamlit_option_menu.option_menu"]) {
-        position: sticky;
-        top: 0px;
-        z-index: 9999;
-        background-color: #ffffff;
-        padding-top: 6px;
-        padding-bottom: 6px;
+        position: sticky; top: 0px; z-index: 9999; background-color: #ffffff;
+        padding-top: 6px; padding-bottom: 6px;
     }
     @media (max-width: 768px) {
         div[data-testid="stVerticalBlock"] > div:has(iframe[title="streamlit_option_menu.option_menu"]) {
             position: relative !important;
         }
-        .block-container {
-            padding-left: 0.6rem !important;
-            padding-right: 0.6rem !important;
-        }
+        .block-container { padding-left: 0.6rem !important; padding-right: 0.6rem !important; }
     }
 </style>
 """, unsafe_allow_html=True)
@@ -114,6 +103,7 @@ selected_page = option_menu(
         "nav-link-selected": {"background-color": "#2563eb", "color": "#ffffff", "font-weight": "600"},
     }
 )
+
 if selected_page == "Stat Pack":
     st.title("📋 Fixture Stat Pack & Expected Stats")
     sel_date_str = render_week_date_bar("sp")
@@ -223,7 +213,8 @@ if selected_page == "Stat Pack":
     if st.button("📸 Prepare Stat Pack PNG", type="primary"):
         png_data = html_to_png_bytes(html, width=1380, height=1720)
         st.download_button("⬇️ Download Stat Pack (.PNG)", png_data, f"StatPack_{home_team}_vs_{away_team}_{f_date}.png".replace(" ", "_"), "image/png")
-elif selected_page == "Probabilities":
+
+        elif selected_page == "Probabilities":
     st.title("📊 Poisson Probabilities & 100% Hit Rate Shortlist")
     sel_date_str = render_week_date_bar("prob")
     fix_df = get_unplayed_fixtures()
@@ -306,7 +297,8 @@ elif selected_page == "Probabilities":
     if st.button("📸 Prepare 100% & 80%+ Shortlist PNG", type="primary"):
         png_data = html_to_png_bytes(shortlist_html, width=1240, height=dyn_height)
         st.download_button("⬇️ Download Shortlist (.PNG)", png_data, f"Shortlist_100_80_{home_team}_vs_{away_team}_{f_date}.png".replace(" ", "_"), "image/png")
-elif selected_page == "Accumulator":
+
+        elif selected_page == "Accumulator":
     st.title("🎯 Hit Rate & Poisson Accumulator Builder")
     sel_date_str = render_week_date_bar("acc")
     fix_df = get_unplayed_fixtures()
@@ -377,19 +369,19 @@ elif selected_page == "Accumulator":
         c5.markdown(f"<div style='display:flex;align-items:center;gap:6px;padding-top:6px;'><div style='width:46px;height:42px;border-radius:10px;background:{p_col};color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;'>{r['poisson']:.0f}%</div><span style='font-size:11px;color:#64748b;'>Poisson</span></div>", unsafe_allow_html=True)
         st.markdown("<hr style='margin:6px 0;border:none;border-top:1px solid #e2e8f0;'>", unsafe_allow_html=True)
 
-elif selected_page == "Results":
+        elif selected_page == "Results":
     st.title("🏆 Completed Match Results & Standings")
     df_all_res = load_team_data("All Competitions")
     if df_all_res.empty:
         st.info("No completed match reports imported yet.")
         st.stop()
 
-    res_comps = ["All Competitions"] + sorted(df_all_res["competition"].dropna().unique().tolist())
+    res_comps = sorted(df_all_res["competition"].dropna().unique().tolist())
+    def_idx = res_comps.index("Premier League") if "Premier League" in res_comps else 0
     f_col1, f_col2 = st.columns([1.4, 1])
-    sel_res_comp = f_col1.selectbox("🏆 Select Competition", res_comps, key="res_comp_sel")
-    df_comp = df_all_res if sel_res_comp == "All Competitions" else df_all_res[df_all_res["competition"] == sel_res_comp]
+    sel_res_comp = f_col1.selectbox("🏆 Select Competition", res_comps, index=def_idx, key="res_comp_sel")
+    df_comp = df_all_res[df_all_res["competition"] == sel_res_comp]
 
-    # Assign Matchweek automatically based on chronological team appearance count
     chron = df_comp.sort_values("date", ascending=True).copy()
     team_gp = {}
     mws = []
@@ -411,7 +403,7 @@ elif selected_page == "Results":
         mw_num = int(sel_mw_lbl.replace("Matchweek ", ""))
         df_res = chron[chron["MW"] == mw_num].sort_values("date", ascending=False).reset_index(drop=True)
 
-    show_table = sel_res_comp not in ["All Competitions", "FA Cup", "EFL Cup"]
+    show_table = sel_res_comp not in ["FA Cup", "EFL Cup"]
     if show_table:
         col_cards, col_tbl = st.columns([1.25, 1])
     else:
@@ -502,16 +494,19 @@ elif selected_page == "Results":
             t_rows = []
             for t, s in standings.items():
                 gd = s["GF"] - s["GA"]
-                l5 = "".join(["🟢" if x == "W" else ("⚪" if x == "D" else "🔴") for x in s["Form"][-5:]])
+                f_recent = s["Form"][-5:]
+                l5 = "".join([
+                    ("🟢\u0332" if x == "W" else ("⚪\u0332" if x == "D" else "🔴\u0332")) if idx == len(f_recent) - 1
+                    else ("🟢" if x == "W" else ("⚪" if x == "D" else "🔴"))
+                    for idx, x in enumerate(f_recent)
+                ])
                 t_rows.append({"Team": t, "P": s["P"], "W": s["W"], "D": s["D"], "L": s["L"], "GD": gd, "Pts": s["Pts"], "Last 5": l5})
             t_df = pd.DataFrame(t_rows).sort_values(["Pts", "GD", "W"], ascending=[False, False, False]).reset_index(drop=True)
             t_df.index = t_df.index + 1
             full_h = (len(t_df) + 1) * 35 + 8
             st.dataframe(t_df, use_container_width=True, height=full_h)
 
-
-
-elif selected_page == "Team Stats":
+            elif selected_page == "Team Stats":
     st.title("📈 Team Hit Rates & Last 5 Form")
     c1, c2, c3 = st.columns(3)
     df_all = load_team_data(c1.selectbox("Competition", ["All Competitions"] + COMPETITIONS))

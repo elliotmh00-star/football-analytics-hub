@@ -35,11 +35,14 @@ def get_team_color(team_name, fallback="#1e293b"):
 
 def make_dots(bool_list, size=11, gap=3, pad_to=0):
     out = f"<span style='display:inline-flex;align-items:center;justify-content:center;gap:{gap}px;'>"
-    for b in bool_list:
+    n = len(bool_list)
+    for idx, b in enumerate(bool_list):
         color = "#16a34a" if b else "#dc2626"
-        out += f"<span style='display:inline-block;width:{size}px;height:{size}px;border-radius:50%;background:{color};'></span>"
-    for _ in range(max(0, pad_to - len(bool_list))):
-        out += f"<span style='display:inline-block;width:{size}px;height:{size}px;border-radius:50%;border:1px solid #9ca3af;'></span>"
+        is_latest = (idx == n - 1)
+        bar = f"<span style='display:block;width:{size}px;height:2.5px;border-radius:2px;background:{color};margin-top:2px;'></span>" if is_latest else "<span style='display:block;height:2.5px;margin-top:2px;'></span>"
+        out += f"<span style='display:inline-flex;flex-direction:column;align-items:center;'><span style='display:inline-block;width:{size}px;height:{size}px;border-radius:50%;background:{color};'></span>{bar}</span>"
+    for _ in range(max(0, pad_to - n)):
+        out += f"<span style='display:inline-flex;flex-direction:column;align-items:center;'><span style='display:inline-block;width:{size}px;height:{size}px;border-radius:50%;border:1px solid #9ca3af;'></span><span style='display:block;height:2.5px;margin-top:2px;'></span></span>"
     out += "</span>"
     return out
 
@@ -133,8 +136,7 @@ def get_pitch_players_data(p_df, squad, ordered_xi):
         psub = sub[sub["player"] == name]
         num = psub["shirt_num"].dropna().iloc[-1] if (not psub.empty and not psub["shirt_num"].dropna().empty) else ""
         out.append({"name": name, "last": name.split()[-1] if name else "", "num": num})
-    return out
-def get_team_summary_stats(df, team):
+    return outdef get_team_summary_stats(df, team):
     games = []
     for _, r in df.iterrows():
         if r["home_team"] == team:
@@ -145,7 +147,13 @@ def get_team_summary_stats(df, team):
     if gdf.empty:
         return None
     l5 = gdf.tail(5)
-    fdots = "<span style='display:inline-flex;align-items:center;justify-content:center;gap:3px;'>" + "".join([f"<span style='display:inline-block;width:11px;height:11px;border-radius:50%;background:{'#16a34a' if x=='W' else ('#9ca3af' if x=='D' else '#dc2626')};'></span>" for x in l5["res"]]) + "</span>"
+    res_list = l5["res"].tolist()
+    fdots_inner = ""
+    for idx, x in enumerate(res_list):
+        c_res = "#16a34a" if x == "W" else ("#9ca3af" if x == "D" else "#dc2626")
+        bar = f"<span style='display:block;width:11px;height:2.5px;border-radius:2px;background:{c_res};margin-top:2px;'></span>" if idx == len(res_list) - 1 else "<span style='display:block;height:2.5px;margin-top:2px;'></span>"
+        fdots_inner += f"<span style='display:inline-flex;flex-direction:column;align-items:center;'><span style='display:inline-block;width:11px;height:11px;border-radius:50%;background:{c_res};'></span>{bar}</span>"
+    fdots = f"<span style='display:inline-flex;align-items:center;justify-content:center;gap:3px;'>{fdots_inner}</span>"
     return {
         "n": len(gdf), "form_dots": fdots,
         "btts_dots": make_dots(((l5["gf"] > 0) & (l5["ga"] > 0)).tolist(), 11, 3),
@@ -197,6 +205,7 @@ def get_player_prop_rows(p_df, squad, selected_players):
             "ga_1_dots": make_dots([(g + a) >= 1 for g, a in zip(l5["goals"], l5["assists"])], 11, 3, 5),
         })
     return rows
+
 def calculate_match_poisson(df, home_team, away_team, ref_name=None):
     if len(df) < 2:
         return None
@@ -264,9 +273,7 @@ def calculate_match_poisson(df, home_team, away_team, ref_name=None):
         "tot_corners": hc + ac, "o85_c": float(1 - poisson.cdf(8, hc + ac)),
         "tot_sot": hsot + asot, "tot_fouls": hf + af,
         "tot_cards": hcrd + acrd, "o35_crd": float(1 - poisson.cdf(3, hcrd + acrd)),
-    }
-
-def _realistic_line_ys(n):
+    }def _realistic_line_ys(n):
     if n == 1:
         return (50,)
     if n == 2:
@@ -304,6 +311,7 @@ def render_pitch_svg_html(h_players, h_form, a_players, a_form, hc, ac):
         f"<div style='position:absolute;right:8px;bottom:5px;font-size:10px;font-weight:700;color:#dcfce7;'>{a_form}</div>"
         + plot_side(h_players, h_form, True, hc) + plot_side(a_players, a_form, False, ac) + "</div>"
     )
+
 def build_broadcast_statpack_html(home_team, away_team, comp, f_date, f_time, ref_name, h, a, ref_data, hp, ap, hp_pitch, h_form, ap_pitch, a_form, pois, hc="#DC2626", ac="#1D4ED8"):
     responsive_css = (
         "<style>"
@@ -342,9 +350,7 @@ def build_broadcast_statpack_html(home_team, away_team, comp, f_date, f_time, re
             f"<tr style='background:#f8fafc;'><td style='padding:4px;'><b>{s['ff']:.2f}</b><br><small>Fouls</small></td><td><b>{s['fa']:.2f}</b><br><small>Won</small></td><td><b>{s['fm']:.2f}</b><br><small>Total</small></td></tr>"
             f"<tr><td style='padding:4px;'><b>{s['crdf']:.2f}</b><br><small>Cards</small></td><td><b>{s['crda']:.2f}</b><br><small>Against</small></td><td><b>{s['crdm']:.2f}</b><br><small>Total</small></td></tr>"
             f"<tr style='background:#f8fafc;'><td style='padding:4px;'><b>{s['offf']:.2f}</b><br><small>Offsides</small></td><td><b>{s['offa']:.2f}</b><br><small>Against</small></td><td><b>{s['offm']:.2f}</b><br><small>Total</small></td></tr></table></div>"
-        )
-
-    def four_player_boxes(plist, col):
+        )def four_player_boxes(plist, col):
         top_fls = sorted(plist, key=lambda x: x["fls_avg"], reverse=True)[:8]
         top_fld = sorted(plist, key=lambda x: x["fld_avg"], reverse=True)[:8]
         top_sh = sorted(plist, key=lambda x: (x["sot_avg"], x["sh_avg"]), reverse=True)[:8]
@@ -365,6 +371,7 @@ def build_broadcast_statpack_html(home_team, away_team, comp, f_date, f_time, re
             f"<div class='sp-scroll' style='{bs}'><table style='{ts}'><tr style='background:{col};color:#fff;'><th style='{th}'>Player</th><th style='{th}'>Mins</th><th style='{th}'>Goals</th><th style='{th}'>Assists</th><th style='{th}'>G/A 90</th><th style='{th}'>1+ G/A</th></tr>{b4}</table></div>"
             f"</div>"
         )
+
     result_bar, exp_table = "", ""
     if pois:
         hw_p, dr_p, aw_p = pois["home_win"] * 100, pois["draw"] * 100, pois["away_win"] * 100

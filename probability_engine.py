@@ -2,15 +2,25 @@ import numpy as np
 import pandas as pd
 from scipy.stats import poisson
 
+def _html_form_dots(hits_list, pad_to=5, size=10):
+    n = len(hits_list)
+    parts = [f"<span style='display:inline-flex;align-items:center;gap:2.5px;vertical-align:middle;'>"]
+    for idx, h in enumerate(hits_list):
+        col = "#16a34a" if h else "#dc2626"
+        bar = f"<span style='display:block;width:{size}px;height:2px;border-radius:2px;background:{col};margin-top:2px;'></span>" if idx == n - 1 else "<span style='display:block;height:2px;margin-top:2px;'></span>"
+        parts.append(f"<span style='display:inline-flex;flex-direction:column;align-items:center;'><span style='display:inline-block;width:{size}px;height:{size}px;border-radius:50%;background:{col};'></span>{bar}</span>")
+    for _ in range(max(0, pad_to - n)):
+        parts.append(f"<span style='display:inline-flex;flex-direction:column;align-items:center;'><span style='display:inline-block;width:{size}px;height:{size}px;border-radius:50%;border:1px solid #9ca3af;'></span><span style='display:block;height:2px;margin-top:2px;'></span></span>")
+    parts.append("</span>")
+    return "".join(parts)
+
 def last5_rate_str(series, thresh, is_exact=False):
     s = series.tail(5)
     if s.empty:
-        return "⚪⚪⚪⚪⚪", 0.0
+        return _html_form_dots([], 5), 0.0
     hits_list = [(v == 1) if is_exact else (v >= thresh) for v in s]
-    n = len(hits_list)
-    pct = (sum(hits_list) / n) * 100
-    dots = "".join(["🟢" if h else "🔴" for h in hits_list]) + ("⚪" * (5 - n))
-    return dots, pct
+    pct = (sum(hits_list) / len(hits_list)) * 100
+    return _html_form_dots(hits_list, 5), pct
 
 def get_team_for_against_series(df, team, for_col_h, for_col_a, ag_col_h, ag_col_a):
     f_vals, a_vals = [], []
@@ -112,7 +122,7 @@ def get_player_props_by_hit_rate(p_df, home_team, away_team, min_rate=80, min_ap
                 if rate >= min_rate:
                     avg_val = max(grp[col].mean(), 0.05)
                     pois_pct = float(1 - poisson.cdf(thresh - 1, avg_val)) * 100
-                    dots = "".join(["🟢" if h else "🔴" for h in hits_list]) + ("⚪" * (5 - n))
+                    dots = _html_form_dots(hits_list, 5)
                     rows.append({
                         "Squad": squad, "Player": pname, "Market": label,
                         "Last 5": dots, "Hit_Rate": round(rate, 1), "Apps_Sort": n,
@@ -183,7 +193,7 @@ def build_100_pct_shortlist_html(home_team, away_team, comp, f_date, f_time, m_1
         f"{sl_css}<div style='font-family:Segoe UI,Arial,sans-serif;background:#f1f5f9;color:#111827;padding:12px;border-radius:12px;border:1px solid #cbd5e1;'>"
         f"{header}<div class='sl-grid'>{box_m100}{box_p100}{box_m80}{box_p80}</div>"
         "<div style='margin-top:12px;font-size:11px;color:#64748b;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;'>"
-        "<span>🟢 Hit &nbsp; 🔴 Miss &nbsp; ⚪ Fewer than 5 games (Oldest &rarr; Newest)</span>"
+        "<span>Underlined dot = Most recent match (Oldest &rarr; Newest)</span>"
         "<span>Football Analytics & Poisson Hub</span></div></div>"
     )
 def generate_slate_accumulator_feeds(slate_df, df_pool, calc_poisson_fn, venue_split=False):
