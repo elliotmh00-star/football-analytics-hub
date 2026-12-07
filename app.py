@@ -83,14 +83,13 @@ def jump_to_date(key_prefix, date_str):
     st.rerun()
 
 def get_unplayed_fixtures():
-    conn = read_sql_df(...)(DB_NAME)
-    fix_df = read_sql_df(...)("SELECT * FROM fixtures ORDER BY date ASC, time ASC", conn)
-    played_df = read_sql_df(...)("SELECT date, home_team, away_team FROM team_matches", conn)
-    conn.close()
+    fix_df = read_sql_df("SELECT * FROM fixtures ORDER BY date ASC, time ASC")
+    played_df = read_sql_df("SELECT date, home_team, away_team FROM team_matches")
     if fix_df.empty or played_df.empty:
         return fix_df
     played_keys = set(zip(played_df["date"], played_df["home_team"], played_df["away_team"]))
     return fix_df[[((r["date"], r["home_team"], r["away_team"]) not in played_keys) for _, r in fix_df.iterrows()]].reset_index(drop=True)
+
 
 def get_available_pools_for_teams(df_all, home_team, away_team):
     sub = df_all[(df_all["home_team"].isin([home_team, away_team])) | (df_all["away_team"].isin([home_team, away_team]))]
@@ -440,11 +439,10 @@ elif selected_page == "Import":
 
 elif selected_page == "Database":
     st.title("🗄️ Database Records")
-    conn = read_sql_df(...)
     st.subheader("Scheduled Fixtures")
-    st.dataframe(read_sql_df(...)("SELECT * FROM fixtures ORDER BY date ASC", conn), use_container_width=True)
+    st.dataframe(read_sql_df("SELECT * FROM fixtures ORDER BY date ASC"), use_container_width=True)
     st.subheader("Completed Team Matches")
-    st.dataframe(read_sql_df(...)("SELECT * FROM team_matches ORDER BY date DESC", conn), use_container_width=True)
+    st.dataframe(read_sql_df("SELECT * FROM team_matches ORDER BY date DESC"), use_container_width=True)
     st.subheader("Player Match Logs")
-    st.dataframe(read_sql_df(...)("SELECT * FROM player_matches ORDER BY date DESC, squad, minutes DESC", conn), use_container_width=True)
-    conn.close()
+    st.dataframe(read_sql_df("SELECT * FROM player_matches ORDER BY date DESC, squad, minutes DESC"), use_container_width=True)
+
