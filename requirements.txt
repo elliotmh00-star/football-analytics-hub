@@ -1,0 +1,9 @@
+streamlit
+pandas
+numpy
+scipy
+beautifulsoup4
+lxml
+html2image
+streamlit-option-menu
+libsql-client
