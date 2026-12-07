@@ -269,16 +269,16 @@ elif selected_page == "Probabilities":
     if search_txt.strip():
         view_df = view_df[view_df["Market"].str.contains(search_txt.strip(), case=False, na=False)]
 
-    rows_html = ""
+        rows_html = ""
     for _, r in view_df.head(60).iterrows():
         pct = float(r["Poisson %"])
         bar_col = "#16a34a" if pct >= 80 else ("#2563eb" if pct >= 60 else "#64748b")
         rows_html += (
             f"<tr style='border-bottom:1px solid #e2e8f0;'>"
-            f"<td style='text-align:left;padding:7px 10px;font-weight:600;color:#0f172a;'>{r['Market']}</td>"
-            f"<td style='padding:7px 10px;font-size:12px;color:#334155;'>{r['Home L5 Hit Rate']}</td>"
-            f"<td style='padding:7px 10px;font-size:12px;color:#334155;'>{r['Away L5 Hit Rate']}</td>"
-            f"<td style='padding:7px 10px;width:190px;'>"
+            f"<td style='text-align:left;padding:7px 12px;font-weight:600;color:#0f172a;width:38%;'>{r['Market']}</td>"
+            f"<td style='text-align:center;padding:7px 8px;font-size:12px;color:#334155;width:19%;white-space:nowrap;'>{r['Home L5 Hit Rate']}</td>"
+            f"<td style='text-align:center;padding:7px 8px;font-size:12px;color:#334155;width:19%;white-space:nowrap;'>{r['Away L5 Hit Rate']}</td>"
+            f"<td style='padding:7px 12px;width:24%;'>"
             f"<div style='display:flex;align-items:center;gap:8px;'>"
             f"<div style='flex:1;height:8px;background:#e2e8f0;border-radius:4px;overflow:hidden;'>"
             f"<div style='width:{pct:.1f}%;height:100%;background:{bar_col};'></div></div>"
@@ -290,12 +290,13 @@ elif selected_page == "Probabilities":
 
     st.markdown(
         "<div style='max-height:420px;overflow-y:auto;background:#fff;border-radius:10px;border:1px solid #cbd5e1;box-shadow:0 1px 3px rgba(0,0,0,0.06);margin-bottom:16px;'>"
-        "<table style='width:100%;border-collapse:collapse;text-align:center;font-family:Segoe UI,Arial,sans-serif;font-size:12.5px;'>"
+        "<table style='width:100%;table-layout:fixed;border-collapse:collapse;text-align:center;font-family:Segoe UI,Arial,sans-serif;font-size:12.5px;'>"
         "<thead style='position:sticky;top:0;background:#f8fafc;color:#475569;border-bottom:1px solid #cbd5e1;z-index:2;'>"
-        "<tr><th style='text-align:left;padding:8px 10px;'>Market</th><th style='padding:8px 10px;'>Home L5 Hit Rate</th><th style='padding:8px 10px;'>Away L5 Hit Rate</th><th style='padding:8px 10px;'>Poisson Chance</th></tr>"
+        "<tr><th style='text-align:left;padding:8px 12px;width:38%;'>Market</th><th style='text-align:center;padding:8px 8px;width:19%;'>Home L5 Hit Rate</th><th style='text-align:center;padding:8px 8px;width:19%;'>Away L5 Hit Rate</th><th style='text-align:center;padding:8px 12px;width:24%;'>Poisson Chance</th></tr>"
         f"</thead><tbody>{rows_html}</tbody></table></div>",
         unsafe_allow_html=True
     )
+
 
     h_hdr, h_ctrl = st.columns([2.5, 1])
     h_hdr.subheader("🔥 100% & 80%+ Last-5 Hit Rate Shortlist")
