@@ -214,7 +214,7 @@ if selected_page == "Stat Pack":
         png_data = html_to_png_bytes(html, width=1380, height=1720)
         st.download_button("⬇️ Download Stat Pack (.PNG)", png_data, f"StatPack_{home_team}_vs_{away_team}_{f_date}.png".replace(" ", "_"), "image/png")
 
-        elif selected_page == "Probabilities":
+elif selected_page == "Probabilities":
     st.title("📊 Poisson Probabilities & 100% Hit Rate Shortlist")
     sel_date_str = render_week_date_bar("prob")
     fix_df = get_unplayed_fixtures()
@@ -409,7 +409,7 @@ if selected_page == "Stat Pack":
     else:
         col_cards = st.container()
 
-    def stat_bar_row(label, hv, av, hcol, acol):
+def stat_bar_row(label, hv, av, hcol, acol):
         tot = max(hv + av, 1)
         hp = (hv / tot) * 100
         ap = (av / tot) * 100
