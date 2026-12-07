@@ -169,39 +169,48 @@ def parse_fbref_html(html_content, competition, manual_id=None):
     conn.close()
     return f"Imported: {home_team} {home_goals}-{away_goals} {away_team} ({competition}) | Ref: {referee}"
 
-def parse_fbref_fixtures_html(html_content, competition):
-    soup = BeautifulSoup(html_content, "lxml")
-    for comment in soup.find_all(string=lambda text: isinstance(text, Comment)):
-        if "<table" in comment:
-            comment.replace_with(BeautifulSoup(comment, "lxml"))
-    sched_table = soup.find("table", id=re.compile(r"^sched_"))
-    if not sched_table or not sched_table.find("tbody"):
-        raise ValueError("Could not find Scores & Fixtures table.")
+def parse_fbref_fixtures_html(html_text, competition):
+    soup = BeautifulSoup(html_text, "html.parser")
+    table = soup.find("table", id=re.compile(r"sched_")) or soup.find("table")
+    if not table:
+        raise ValueError("Could not find the Scores & Fixtures table in the pasted HTML.")
 
-    def clean_team_cell(cell):
-        link = cell.find("a")
-        raw = link.get_text(strip=True) if link else re.sub(r"(?:^[a-z]{2,3}(?=[A-Z])|(?<=[a-z\.])[a-z]{2,3}$)", "", cell.get_text(strip=True))
-        return normalize_team_name(raw)
-
-    init_db()
     conn = get_db_connection()
     c = conn.cursor()
-    c.execute("DELETE FROM fixtures WHERE competition = ?", (competition,))
     count = 0
-    for tr in sched_table.find("tbody").find_all("tr"):
-        if "thead" in tr.get("class", []) or "spacer" in tr.get("class", []):
+
+    for row in table.find_all("tr"):
+        if "thead" in row.get("class", []) or "spacer" in row.get("class", []):
             continue
-        dc, hc, ac = tr.find(["td", "th"], {"data-stat": "date"}), tr.find("td", {"data-stat": "home_team"}), tr.find("td", {"data-stat": "away_team"})
-        if not (dc and hc and ac):
+        date_cell = row.find(["td", "th"], {"data-stat": "date"})
+        home_cell = row.find(["td", "th"], {"data-stat": "home_team"})
+        away_cell = row.find(["td", "th"], {"data-stat": "away_team"})
+        if not date_cell or not home_cell or not away_cell:
             continue
-        fd, ht, at = dc.get_text(strip=True), clean_team_cell(hc), clean_team_cell(ac)
-        if not (fd and ht and at):
+
+        f_date = date_cell.get_text(strip=True)
+        home_team = normalize_team_name(home_cell.get_text(strip=True))
+        away_team = normalize_team_name(away_cell.get_text(strip=True))
+        if not f_date or not home_team or not away_team or f_date == "Date":
             continue
-        tc, rc = tr.find("td", {"data-stat": "start_time"}), tr.find("td", {"data-stat": "referee"})
-        ft = tc.get_text(strip=True)[:5] if tc else ""
-        fr = rc.get_text(strip=True) if rc and rc.get_text(strip=True) else "TBA"
-        c.execute("INSERT OR REPLACE INTO fixtures VALUES (?,?,?,?,?,?,?)", (f"{fd}_{competition}_{ht}_{at}", fd, ft, competition, ht, at, fr))
+
+        time_cell = row.find(["td", "th"], {"data-stat": "start_time"})
+        ref_cell = row.find(["td", "th"], {"data-stat": "referee"})
+        f_time = time_cell.get_text(strip=True)[:5] if time_cell and time_cell.get_text(strip=True) else "15:00"
+        ref = ref_cell.get_text(strip=True) if ref_cell and ref_cell.get_text(strip=True) else "TBA"
+
+        # Remove any previous unplayed entry for this exact matchup in case the date moved
+        c.execute(
+            "DELETE FROM fixtures WHERE competition = ? AND home_team = ? AND away_team = ?",
+            (competition, home_team, away_team)
+        )
+        fkey = f"{f_date}_{home_team}_{away_team}".replace(" ", "_")
+        c.execute("INSERT OR REPLACE INTO fixtures VALUES (?, ?, ?, ?, ?, ?, ?)",
+                  (fkey, f_date, f_time, competition, home_team, away_team, ref))
         count += 1
+
     conn.commit()
     conn.close()
-    return f"Imported {count} clean fixtures for {competition}!"
+    if count == 0:
+        raise ValueError("No fixtures were parsed. Make sure you copied the full page source.")
+    return f"Imported/updated {count} fixtures for {competition}!"

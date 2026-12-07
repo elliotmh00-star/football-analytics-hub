@@ -378,23 +378,99 @@ elif selected_page == "Accumulator":
         st.markdown("<hr style='margin:6px 0;border:none;border-top:1px solid #e2e8f0;'>", unsafe_allow_html=True)
 
 elif selected_page == "Results":
-    st.title("🏆 Completed Match Results")
-    df_res = load_team_data("All Competitions")
-    if df_res.empty:
+    st.title("🏆 Completed Match Results & Standings")
+    df_all_res = load_team_data("All Competitions")
+    if df_all_res.empty:
         st.info("No completed match reports imported yet.")
         st.stop()
-    df_res = df_res.sort_values("date", ascending=False)
-    disp = pd.DataFrame({
-        "Date": df_res["date"], "Comp": df_res["competition"], "Home": df_res["home_team"],
-        "Score": df_res["home_goals"].astype(str) + " - " + df_res["away_goals"].astype(str),
-        "Away": df_res["away_team"], "Referee": df_res["referee"],
-        "Shots": df_res["home_shots"].astype(str) + " - " + df_res["away_shots"].astype(str),
-        "SoT": df_res["home_sot"].astype(str) + " - " + df_res["away_sot"].astype(str),
-        "Corners": df_res["home_corners"].astype(str) + " - " + df_res["away_corners"].astype(str),
-        "Fouls": df_res["home_fouls"].astype(str) + " - " + df_res["away_fouls"].astype(str),
-        "Cards": df_res["home_total_cards"].astype(str) + " - " + df_res["away_total_cards"].astype(str),
-    })
-    st.dataframe(disp, use_container_width=True, hide_index=True)
+
+    res_comps = ["All Competitions"] + sorted(df_all_res["competition"].dropna().unique().tolist())
+    sel_res_comp = st.selectbox("🏆 Select Competition", res_comps, key="res_comp_sel")
+    df_res = df_all_res if sel_res_comp == "All Competitions" else df_all_res[df_all_res["competition"] == sel_res_comp]
+    df_res = df_res.sort_values("date", ascending=False).reset_index(drop=True)
+
+    # Build League / UCL League-Phase Table when a specific competition is selected
+    show_table = sel_res_comp not in ["All Competitions", "FA Cup", "EFL Cup"]
+    if show_table:
+        col_cards, col_tbl = st.columns([1.35, 1])
+    else:
+        col_cards = st.container()
+
+    with col_cards:
+        st.subheader(f"📋 Match Results ({len(df_res)})")
+        cards_html = "<div style='display:flex;flex-direction:column;gap:10px;'>"
+        for _, r in df_res.head(40).iterrows():
+            hc = get_team_color(r["home_team"], "#1e293b")
+            ac = get_team_color(r["away_team"], "#334155")
+            cards_html += (
+                f"<div style='background:#fff;border-radius:10px;padding:10px 14px;border-left:5px solid {hc};border-right:5px solid {ac};box-shadow:0 1px 3px rgba(0,0,0,0.08);'>"
+                f"<div style='display:flex;justify-content:space-between;font-size:11px;color:#64748b;margin-bottom:6px;'>"
+                f"<span><b>{r['competition']}</b> &bull; {r['date']}</span>"
+                f"<span>Ref: {r['referee']}</span></div>"
+                f"<div style='display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin-bottom:8px;'>"
+                f"<div style='text-align:right;font-size:15px;font-weight:700;color:#0f172a;'>{r['home_team']}</div>"
+                f"<div style='background:#0f172a;color:#fff;padding:4px 12px;border-radius:8px;font-size:16px;font-weight:800;letter-spacing:1px;'>{r['home_goals']} - {r['away_goals']}</div>"
+                f"<div style='text-align:left;font-size:15px;font-weight:700;color:#0f172a;'>{r['away_team']}</div></div>"
+                f"<div style='display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:#f8fafc;border-radius:6px;padding:5px;text-align:center;font-size:11px;color:#334155;'>"
+                f"<div><small style='color:#64748b;'>Shots</small><br><b>{r['home_shots']}-{r['away_shots']}</b></div>"
+                f"<div><small style='color:#64748b;'>SoT</small><br><b>{r['home_sot']}-{r['away_sot']}</b></div>"
+                f"<div><small style='color:#64748b;'>Corners</small><br><b>{r['home_corners']}-{r['away_corners']}</b></div>"
+                f"<div><small style='color:#64748b;'>Fouls</small><br><b>{r['home_fouls']}-{r['away_fouls']}</b></div>"
+                f"<div><small style='color:#64748b;'>Cards</small><br><b>{r['home_total_cards']}-{r['away_total_cards']}</b></div>"
+                f"</div></div>"
+            )
+        cards_html += "</div>"
+        st.markdown(cards_html, unsafe_allow_html=True)
+
+    if show_table:
+        with col_tbl:
+            st.subheader(f"📊 {sel_res_comp} Table")
+            # For Champions League, cap each club at its first 8 matches so Knockout rounds don't inflate League Phase points
+            chron_df = df_res.sort_values("date", ascending=True)
+            standings = {}
+            for _, r in chron_df.iterrows():
+                ht, at = r["home_team"], r["away_team"]
+                hg, ag = int(r["home_goals"]), int(r["away_goals"])
+                for t in (ht, at):
+                    if t not in standings:
+                        standings[t] = {"Team": t, "P": 0, "W": 0, "D": 0, "L": 0, "GF": 0, "GA": 0, "Pts": 0, "Form": []}
+                if sel_res_comp == "Champions League" and (standings[ht]["P"] >= 8 or standings[at]["P"] >= 8):
+                    continue
+                standings[ht]["P"] += 1
+                standings[at]["P"] += 1
+                standings[ht]["GF"] += hg
+                standings[ht]["GA"] += ag
+                standings[at]["GF"] += ag
+                standings[at]["GA"] += hg
+                if hg > ag:
+                    standings[ht]["W"] += 1
+                    standings[ht]["Pts"] += 3
+                    standings[ht]["Form"].append("W")
+                    standings[at]["L"] += 1
+                    standings[at]["Form"].append("L")
+                elif ag > hg:
+                    standings[at]["W"] += 1
+                    standings[at]["Pts"] += 3
+                    standings[at]["Form"].append("W")
+                    standings[ht]["L"] += 1
+                    standings[ht]["Form"].append("L")
+                else:
+                    standings[ht]["D"] += 1
+                    standings[ht]["Pts"] += 1
+                    standings[ht]["Form"].append("D")
+                    standings[at]["D"] += 1
+                    standings[at]["Pts"] += 1
+                    standings[at]["Form"].append("D")
+
+            t_rows = []
+            for t, s in standings.items():
+                gd = s["GF"] - s["GA"]
+                l5 = "".join(["🟢" if x == "W" else ("⚪" if x == "D" else "🔴") for x in s["Form"][-5:]])
+                t_rows.append({"Team": t, "P": s["P"], "W": s["W"], "D": s["D"], "L": s["L"], "GD": gd, "Pts": s["Pts"], "Last 5": l5})
+            t_df = pd.DataFrame(t_rows).sort_values(["Pts", "GD", "W"], ascending=[False, False, False]).reset_index(drop=True)
+            t_df.index = t_df.index + 1
+            st.dataframe(t_df, use_container_width=True)
+
 
 elif selected_page == "Team Stats":
     st.title("📈 Team Hit Rates & Last 5 Form")
