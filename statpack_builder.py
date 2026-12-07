@@ -136,7 +136,8 @@ def get_pitch_players_data(p_df, squad, ordered_xi):
         psub = sub[sub["player"] == name]
         num = psub["shirt_num"].dropna().iloc[-1] if (not psub.empty and not psub["shirt_num"].dropna().empty) else ""
         out.append({"name": name, "last": name.split()[-1] if name else "", "num": num})
-    return outdef get_team_summary_stats(df, team):
+    return out
+def get_team_summary_stats(df, team):
     games = []
     for _, r in df.iterrows():
         if r["home_team"] == team:
@@ -273,18 +274,9 @@ def calculate_match_poisson(df, home_team, away_team, ref_name=None):
         "tot_corners": hc + ac, "o85_c": float(1 - poisson.cdf(8, hc + ac)),
         "tot_sot": hsot + asot, "tot_fouls": hf + af,
         "tot_cards": hcrd + acrd, "o35_crd": float(1 - poisson.cdf(3, hcrd + acrd)),
-    }def _realistic_line_ys(n):
-    if n == 1:
-        return (50,)
-    if n == 2:
-        return (34, 66)
-    if n == 3:
-        return (22, 50, 78)
-    if n == 4:
-        return (13, 38, 62, 87)
-    if n == 5:
-        return (10, 30, 50, 70, 90)
-    return np.linspace(12, 88, n)
+    }
+def _realistic_line_ys(n):
+    return (50,) if n == 1 else ((34, 66) if n == 2 else ((22, 50, 78) if n == 3 else ((13, 38, 62, 87) if n == 4 else ((10, 30, 50, 70, 90) if n == 5 else np.linspace(12, 88, n)))))
 
 def render_pitch_svg_html(h_players, h_form, a_players, a_form, hc, ac):
     def plot_side(plist, form_str, is_home, col):
@@ -313,91 +305,57 @@ def render_pitch_svg_html(h_players, h_form, a_players, a_form, hc, ac):
     )
 
 def build_broadcast_statpack_html(home_team, away_team, comp, f_date, f_time, ref_name, h, a, ref_data, hp, ap, hp_pitch, h_form, ap_pitch, a_form, pois, hc="#DC2626", ac="#1D4ED8"):
-    responsive_css = (
-        "<style>"
-        ".sp-top-grid { display:grid; grid-template-columns:1fr 1.45fr 1fr; gap:12px; margin-bottom:12px; align-items:stretch; }"
-        ".sp-player-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }"
-        ".sp-scroll { width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }"
-        "@media (max-width: 900px) {"
-        "  .sp-wrap { padding:8px !important; }"
-        "  .sp-top-grid { grid-template-columns:1fr !important; gap:10px !important; }"
-        "  .sp-player-grid { grid-template-columns:1fr !important; gap:10px !important; }"
-        "  .sp-pitch-box { min-height:310px !important; }"
-        "  .sp-pitch-player { width:52px !important; }"
-        "  .sp-pitch-dot { width:20px !important; height:20px !important; font-size:9px !important; line-height:18px !important; }"
-        "  .sp-pitch-name { font-size:8.5px !important; padding:1px 3px !important; }"
-        "}"
-        "</style>"
-    )
+    responsive_css = "<style>.sp-top-grid{display:grid;grid-template-columns:1fr 1.45fr 1fr;gap:12px;margin-bottom:12px;align-items:stretch;}.sp-player-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}.sp-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}@media(max-width:900px){.sp-wrap{padding:8px!important;}.sp-top-grid,.sp-player-grid{grid-template-columns:1fr!important;gap:10px!important;}.sp-pitch-box{min-height:310px!important;}.sp-pitch-player{width:52px!important;}.sp-pitch-dot{width:20px!important;height:20px!important;font-size:9px!important;line-height:18px!important;}.sp-pitch-name{font-size:8.5px!important;padding:1px 3px!important;}}</style>"
 
     def tcard(name, s, col):
         return (
             f"<div style='background:#fff;border-radius:10px;padding:12px;border-top:5px solid {col};box-shadow:0 1px 3px rgba(0,0,0,0.08);display:flex;flex-direction:column;justify-content:space-between;'>"
-            f"<div style='text-align:center;margin-bottom:8px;'>"
-            f"<h2 style='margin:0;color:{col};font-size:21px;text-align:center;'>{name}</h2>"
-            f"<div style='font-size:11px;color:#64748b;margin-bottom:6px;'>({s['n']} games)</div>"
+            f"<div style='text-align:center;margin-bottom:8px;'><h2 style='margin:0;color:{col};font-size:21px;text-align:center;'>{name}</h2><div style='font-size:11px;color:#64748b;margin-bottom:6px;'>({s['n']} games)</div>"
             f"<div style='display:grid;grid-template-columns:1fr 1fr;font-size:11.5px;gap:5px;justify-items:center;align-items:center;'>"
-            f"<div><b>Form:</b> {s['form_dots']}</div><div><b>Over 2.5 Goals:</b> {s['o25_dots']}</div>"
-            f"<div><b>BTTS:</b> {s['btts_dots']}</div><div><b>Over 1.5 Goals:</b> {s['o15_dots']}</div></div></div>"
+            f"<div><b>Form:</b> {s['form_dots']}</div><div><b>Over 2.5 Goals:</b> {s['o25_dots']}</div><div><b>BTTS:</b> {s['btts_dots']}</div><div><b>Over 1.5 Goals:</b> {s['o15_dots']}</div></div></div>"
             f"<table style='width:100%;border-collapse:collapse;text-align:center;font-size:12px;'>"
-            f"<tr style='background:{col};color:#fff;'><th style='text-align:center;padding:5px;'>For</th><th style='text-align:center;padding:5px;'>Against</th><th style='text-align:center;padding:5px;'>Match</th></tr>"
-            f"<tr><td colspan='3' style='background:#e2e8f0;font-size:10px;font-weight:700;letter-spacing:0.6px;padding:3px;color:#334155;'>ATTACKING (GOALS / SHOTS / SoT)</td></tr>"
+            f"<tr style='background:{col};color:#fff;'><th style='padding:5px;'>For</th><th style='padding:5px;'>Against</th><th style='padding:5px;'>Match</th></tr>"
+            f"<tr><td colspan='3' style='background:#e2e8f0;font-size:10px;font-weight:700;padding:3px;color:#334155;'>ATTACKING (GOALS / SHOTS / SoT)</td></tr>"
             f"<tr><td style='padding:4px;'><b>{s['gf']:.2f}</b><br><small>Goals</small></td><td><b>{s['ga']:.2f}</b><br><small>Conceded</small></td><td><b>{s['gm']:.2f}</b><br><small>Total</small></td></tr>"
             f"<tr style='background:#f8fafc;'><td style='padding:4px;'><b>{s['shf']:.2f}</b><br><small>Shots</small></td><td><b>{s['sha']:.2f}</b><br><small>Against</small></td><td><b>{s['shm']:.2f}</b><br><small>Total</small></td></tr>"
             f"<tr><td style='padding:4px;'><b>{s['sotf']:.2f}</b><br><small>SoT</small></td><td><b>{s['sota']:.2f}</b><br><small>Against</small></td><td><b>{s['sotm']:.2f}</b><br><small>Total</small></td></tr>"
-            f"<tr><td colspan='3' style='background:#e2e8f0;font-size:10px;font-weight:700;letter-spacing:0.6px;padding:3px;color:#334155;'>SET PIECES & DISCIPLINE (CORNERS / FOULS / CARDS)</td></tr>"
+            f"<tr><td colspan='3' style='background:#e2e8f0;font-size:10px;font-weight:700;padding:3px;color:#334155;'>SET PIECES & DISCIPLINE (CORNERS / FOULS / CARDS)</td></tr>"
             f"<tr><td style='padding:4px;'><b>{s['cf']:.2f}</b><br><small>Corners</small></td><td><b>{s['ca']:.2f}</b><br><small>Against</small></td><td><b>{s['cm']:.2f}</b><br><small>Total</small></td></tr>"
             f"<tr style='background:#f8fafc;'><td style='padding:4px;'><b>{s['ff']:.2f}</b><br><small>Fouls</small></td><td><b>{s['fa']:.2f}</b><br><small>Won</small></td><td><b>{s['fm']:.2f}</b><br><small>Total</small></td></tr>"
             f"<tr><td style='padding:4px;'><b>{s['crdf']:.2f}</b><br><small>Cards</small></td><td><b>{s['crda']:.2f}</b><br><small>Against</small></td><td><b>{s['crdm']:.2f}</b><br><small>Total</small></td></tr>"
             f"<tr style='background:#f8fafc;'><td style='padding:4px;'><b>{s['offf']:.2f}</b><br><small>Offsides</small></td><td><b>{s['offa']:.2f}</b><br><small>Against</small></td><td><b>{s['offm']:.2f}</b><br><small>Total</small></td></tr></table></div>"
-        )def four_player_boxes(plist, col):
+        )
+    def four_player_boxes(plist, col):
         top_fls = sorted(plist, key=lambda x: x["fls_avg"], reverse=True)[:8]
         top_fld = sorted(plist, key=lambda x: x["fld_avg"], reverse=True)[:8]
         top_sh = sorted(plist, key=lambda x: (x["sot_avg"], x["sh_avg"]), reverse=True)[:8]
         top_ga = sorted(plist, key=lambda x: (x["ga_90"], x["gls_tot"]), reverse=True)[:5]
-        b1 = "".join([f"<tr style='border-bottom:1px solid #e2e8f0;'><td style='text-align:center;font-weight:600;padding:4px;'>{p['player']}</td><td>{p['mins']}</td><td>{p['fls_avg']:.2f}</td><td>{p['fls_1_dots']}</td><td>{p['fls_2_dots']}</td></tr>" for p in top_fls])
-        b2 = "".join([f"<tr style='border-bottom:1px solid #e2e8f0;'><td style='text-align:center;font-weight:600;padding:4px;'>{p['player']}</td><td>{p['mins']}</td><td>{p['fld_avg']:.2f}</td><td>{p['fld_1_dots']}</td><td>{p['fld_2_dots']}</td></tr>" for p in top_fld])
-        b3 = "".join([f"<tr style='border-bottom:1px solid #e2e8f0;'><td style='text-align:center;font-weight:600;padding:4px;'>{p['player']}</td><td>{p['mins']}</td><td>{p['sot_avg']:.2f}</td><td>{p['sot_1_dots']}</td><td>{p['sh_avg']:.2f}</td><td>{p['sh_1_dots']}</td><td>{p['sh_2_dots']}</td></tr>" for p in top_sh])
-        b4 = "".join([f"<tr style='border-bottom:1px solid #e2e8f0;'><td style='text-align:center;font-weight:600;padding:4px;'>{p['player']}</td><td>{p['mins']}</td><td>{p['gls_tot']}</td><td>{p['ast_tot']}</td><td>{p['ga_90']:.2f}</td><td>{p['ga_1_dots']}</td></tr>" for p in top_ga])
+        b1 = "".join([f"<tr style='border-bottom:1px solid #e2e8f0;'><td style='font-weight:600;padding:4px;'>{p['player']}</td><td>{p['mins']}</td><td>{p['fls_avg']:.2f}</td><td>{p['fls_1_dots']}</td><td>{p['fls_2_dots']}</td></tr>" for p in top_fls])
+        b2 = "".join([f"<tr style='border-bottom:1px solid #e2e8f0;'><td style='font-weight:600;padding:4px;'>{p['player']}</td><td>{p['mins']}</td><td>{p['fld_avg']:.2f}</td><td>{p['fld_1_dots']}</td><td>{p['fld_2_dots']}</td></tr>" for p in top_fld])
+        b3 = "".join([f"<tr style='border-bottom:1px solid #e2e8f0;'><td style='font-weight:600;padding:4px;'>{p['player']}</td><td>{p['mins']}</td><td>{p['sot_avg']:.2f}</td><td>{p['sot_1_dots']}</td><td>{p['sh_avg']:.2f}</td><td>{p['sh_1_dots']}</td><td>{p['sh_2_dots']}</td></tr>" for p in top_sh])
+        b4 = "".join([f"<tr style='border-bottom:1px solid #e2e8f0;'><td style='font-weight:600;padding:4px;'>{p['player']}</td><td>{p['mins']}</td><td>{p['gls_tot']}</td><td>{p['ast_tot']}</td><td>{p['ga_90']:.2f}</td><td>{p['ga_1_dots']}</td></tr>" for p in top_ga])
         bs = "background:#fff;border-radius:8px;padding:6px;box-shadow:0 1px 2px rgba(0,0,0,0.06);margin-bottom:8px;"
         ts = "width:100%;min-width:440px;border-collapse:collapse;table-layout:fixed;text-align:center;font-size:10.5px;"
-        th = "text-align:center;padding:4px 2px;"
         cg5 = "<colgroup><col style='width:28%;'><col style='width:12%;'><col style='width:16%;'><col style='width:22%;'><col style='width:22%;'></colgroup>"
         return (
             f"<div>"
-            f"<div class='sp-scroll' style='{bs}'><table style='{ts}'>{cg5}<tr style='background:{col};color:#fff;'><th style='{th}'>Player</th><th style='{th}'>Mins</th><th style='{th}'>Fouls</th><th style='{th}'>1+ Fls</th><th style='{th}'>2+ Fls</th></tr>{b1}</table></div>"
-            f"<div class='sp-scroll' style='{bs}'><table style='{ts}'>{cg5}<tr style='background:{col};color:#fff;'><th style='{th}'>Player</th><th style='{th}'>Mins</th><th style='{th}'>Fouls Won</th><th style='{th}'>1+ Fld</th><th style='{th}'>2+ Fld</th></tr>{b2}</table></div>"
-            f"<div class='sp-scroll' style='{bs}'><table style='{ts}'><tr style='background:{col};color:#fff;'><th style='{th}'>Player</th><th style='{th}'>Mins</th><th style='{th}'>SoT</th><th style='{th}'>1+ SoT</th><th style='{th}'>Shots</th><th style='{th}'>1+ Sh</th><th style='{th}'>2+ Sh</th></tr>{b3}</table></div>"
-            f"<div class='sp-scroll' style='{bs}'><table style='{ts}'><tr style='background:{col};color:#fff;'><th style='{th}'>Player</th><th style='{th}'>Mins</th><th style='{th}'>Goals</th><th style='{th}'>Assists</th><th style='{th}'>G/A 90</th><th style='{th}'>1+ G/A</th></tr>{b4}</table></div>"
-            f"</div>"
+            f"<div class='sp-scroll' style='{bs}'><table style='{ts}'>{cg5}<tr style='background:{col};color:#fff;'><th>Player</th><th>Mins</th><th>Fouls</th><th>1+ Fls</th><th>2+ Fls</th></tr>{b1}</table></div>"
+            f"<div class='sp-scroll' style='{bs}'><table style='{ts}'>{cg5}<tr style='background:{col};color:#fff;'><th>Player</th><th>Mins</th><th>Fouls Won</th><th>1+ Fld</th><th>2+ Fld</th></tr>{b2}</table></div>"
+            f"<div class='sp-scroll' style='{bs}'><table style='{ts}'><tr style='background:{col};color:#fff;'><th>Player</th><th>Mins</th><th>SoT</th><th>1+ SoT</th><th>Shots</th><th>1+ Sh</th><th>2+ Sh</th></tr>{b3}</table></div>"
+            f"<div class='sp-scroll' style='{bs}'><table style='{ts}'><tr style='background:{col};color:#fff;'><th>Player</th><th>Mins</th><th>Goals</th><th>Assists</th><th>G/A 90</th><th>1+ G/A</th></tr>{b4}</table></div></div>"
         )
 
     result_bar, exp_table = "", ""
     if pois:
         hw_p, dr_p, aw_p = pois["home_win"] * 100, pois["draw"] * 100, pois["away_win"] * 100
         top_sc, top_sc_p = pois["top_scores"][0][0], pois["top_scores"][0][1] * 100
-        result_bar = (
-            "<div style='background:#fff;border-radius:10px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,0.08);'>"
-            "<div style='display:flex;justify-content:space-between;font-size:11px;font-weight:700;margin-bottom:5px;'>"
-            f"<span style='color:{hc};'>Home {hw_p:.1f}%</span>"
-            f"<span style='color:#475569;'>Draw {dr_p:.1f}%</span>"
-            f"<span style='color:{ac};'>Away {aw_p:.1f}%</span></div>"
-            "<div style='display:flex;height:14px;border-radius:7px;overflow:hidden;background:#e2e8f0;'>"
-            f"<div style='width:{hw_p:.1f}%;background:{hc};'></div>"
-            f"<div style='width:{dr_p:.1f}%;background:#94a3b8;'></div>"
-            f"<div style='width:{aw_p:.1f}%;background:{ac};'></div></div>"
-            f"<div style='text-align:center;font-size:11px;color:#334155;margin-top:6px;'>Most Likely: <b>{pois['most_likely_outcome'][0]}</b> &bull; Top Score: <b>{top_sc} ({top_sc_p:.1f}%)</b></div></div>"
-        )
+        result_bar = f"<div style='background:#fff;border-radius:10px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,0.08);'><div style='display:flex;justify-content:space-between;font-size:11px;font-weight:700;margin-bottom:5px;'><span style='color:{hc};'>Home {hw_p:.1f}%</span><span style='color:#475569;'>Draw {dr_p:.1f}%</span><span style='color:{ac};'>Away {aw_p:.1f}%</span></div><div style='display:flex;height:14px;border-radius:7px;overflow:hidden;background:#e2e8f0;'><div style='width:{hw_p:.1f}%;background:{hc};'></div><div style='width:{dr_p:.1f}%;background:#94a3b8;'></div><div style='width:{aw_p:.1f}%;background:{ac};'></div></div><div style='text-align:center;font-size:11px;color:#334155;margin-top:6px;'>Most Likely: <b>{pois['most_likely_outcome'][0]}</b> &bull; Top Score: <b>{top_sc} ({top_sc_p:.1f}%)</b></div></div>"
         exp_rows = [("Goals Scored", pois["hg_exp"], pois["ag_exp"]), ("Shots", pois["hs_exp"], pois["as_exp"]), ("SonT", pois["hsot_exp"], pois["asot_exp"]), ("Corners", pois["hc_exp"], pois["ac_exp"]), ("Fouls", pois["hf_exp"], pois["af_exp"]), ("Cards", pois["hcrd_exp"], pois["acrd_exp"]), ("Offsides", pois["hoff_exp"], pois["aoff_exp"])]
         tr_html = "".join([f"<tr style='border-bottom:1px solid #e2e8f0;'><td style='text-align:left;padding:5px 10px;font-weight:600;'>{lbl}</td><td><b>{hv:.2f}</b></td><td><b>{av:.2f}</b></td><td style='color:#475569;'>{(hv+av):.2f}</td></tr>" for lbl, hv, av in exp_rows])
-        exp_table = f"<div class='sp-scroll' style='background:#fff;border-radius:10px;padding:10px;margin-top:8px;box-shadow:0 1px 3px rgba(0,0,0,0.08);'><div style='font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#0f172a;margin-bottom:6px;text-align:center;'>Poisson Expected Stats</div><table style='width:100%;border-collapse:collapse;text-align:center;font-size:12px;'><tr style='background:#0f172a;color:#fff;'><th style='text-align:left;padding:5px 10px;'>STAT</th><th style='color:#fca5a5;'>{home_team.upper()}</th><th style='color:#93c5fd;'>{away_team.upper()}</th><th>MATCH TOTAL</th></tr>{tr_html}</table></div>"
+        exp_table = f"<div class='sp-scroll' style='background:#fff;border-radius:10px;padding:10px;margin-top:8px;box-shadow:0 1px 3px rgba(0,0,0,0.08);'><div style='font-size:12px;font-weight:700;text-transform:uppercase;color:#0f172a;margin-bottom:6px;text-align:center;'>Poisson Expected Stats</div><table style='width:100%;border-collapse:collapse;text-align:center;font-size:12px;'><tr style='background:#0f172a;color:#fff;'><th style='text-align:left;padding:5px 10px;'>STAT</th><th style='color:#fca5a5;'>{home_team.upper()}</th><th style='color:#93c5fd;'>{away_team.upper()}</th><th>MATCH TOTAL</th></tr>{tr_html}</table></div>"
 
-    mid = (
-        f"<div style='display:flex;flex-direction:column;justify-content:space-between;gap:8px;height:100%;'>"
-        f"<div style='background:#fff;border-radius:10px;padding:10px;box-shadow:0 1px 3px rgba(0,0,0,0.08);text-align:center;'>"
-        f"<div style='font-size:12px;font-weight:700;'>Referee: {ref_name} ({ref_data['games']} games) &bull; {comp} ({f_date} {f_time})</div>"
-        f"<div style='display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px;font-size:11px;'>"
-        f"<div><small>Yellows</small><br><b>{ref_data['yellow']:.2f}</b></div><div><small>Reds</small><br><b>{ref_data['red']:.2f}</b></div><div><small>Fouls</small><br><b>{ref_data['fouls']:.2f}</b></div><div><small>4+ Cards</small><br>{ref_data['dots']}</div></div></div>"
-        + render_pitch_svg_html(hp_pitch, h_form, ap_pitch, a_form, hc, ac) + result_bar + "</div>"
-    )
+    mid = f"<div style='display:flex;flex-direction:column;justify-content:space-between;gap:8px;height:100%;'><div style='background:#fff;border-radius:10px;padding:10px;box-shadow:0 1px 3px rgba(0,0,0,0.08);text-align:center;'><div style='font-size:12px;font-weight:700;'>Referee: {ref_name} ({ref_data['games']} games) &bull; {comp} ({f_date} {f_time})</div><div style='display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px;font-size:11px;'><div><small>Yellows</small><br><b>{ref_data['yellow']:.2f}</b></div><div><small>Reds</small><br><b>{ref_data['red']:.2f}</b></div><div><small>Fouls</small><br><b>{ref_data['fouls']:.2f}</b></div><div><small>4+ Cards</small><br>{ref_data['dots']}</div></div></div>" + render_pitch_svg_html(hp_pitch, h_form, ap_pitch, a_form, hc, ac) + result_bar + "</div>"
     return f"{responsive_css}<div class='sp-wrap' style='font-family:Segoe UI,Arial,sans-serif;background:#f8fafc;color:#111827;padding:16px;border-radius:12px;border:1px solid #cbd5e1;'><div class='sp-top-grid'>{tcard(home_team, h, hc)}{mid}{tcard(away_team, a, ac)}</div><div class='sp-player-grid'>{four_player_boxes(hp, hc)}{four_player_boxes(ap, ac)}</div>{exp_table}</div>"
+
+
+        
