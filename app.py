@@ -425,7 +425,7 @@ def stat_bar_row(label, hv, av, hcol, acol):
             f"</div></div>"
         )
 
-    with col_cards:
+        with col_cards:
         st.subheader(f"📋 {sel_mw_lbl} ({len(df_res)} matches)")
         for idx, r in df_res.iterrows():
             hc = get_team_color(r["home_team"], "#0f172a")
@@ -453,7 +453,7 @@ def stat_bar_row(label, hv, av, hcol, acol):
                 )
                 st.markdown(f"<div style='padding:4px 6px;'>{bars_html}</div>", unsafe_allow_html=True)
 
-    if show_table:
+        if show_table:
         with col_tbl:
             st.subheader(f"📊 {sel_res_comp} Table")
             standings = {}
@@ -506,7 +506,7 @@ def stat_bar_row(label, hv, av, hcol, acol):
             full_h = (len(t_df) + 1) * 35 + 8
             st.dataframe(t_df, use_container_width=True, height=full_h)
 
-            elif selected_page == "Team Stats":
+elif selected_page == "Team Stats":
     st.title("📈 Team Hit Rates & Last 5 Form")
     c1, c2, c3 = st.columns(3)
     df_all = load_team_data(c1.selectbox("Competition", ["All Competitions"] + COMPETITIONS))
