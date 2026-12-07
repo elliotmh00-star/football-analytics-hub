@@ -426,7 +426,7 @@ def stat_bar_row(label, hv, av, hcol, acol):
         )
 
         with col_cards:
-        st.subheader(f"📋 {sel_mw_lbl} ({len(df_res)} matches)")
+            st.subheader(f"📋 {sel_mw_lbl} ({len(df_res)} matches)")
         for idx, r in df_res.iterrows():
             hc = get_team_color(r["home_team"], "#0f172a")
             ac = get_team_color(r["away_team"], "#dc2626")
