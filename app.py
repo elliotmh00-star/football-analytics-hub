@@ -269,7 +269,7 @@ elif selected_page == "Probabilities":
     if search_txt.strip():
         view_df = view_df[view_df["Market"].str.contains(search_txt.strip(), case=False, na=False)]
 
-        rows_html = ""
+    rows_html = ""
     for _, r in view_df.head(60).iterrows():
         pct = float(r["Poisson %"])
         bar_col = "#16a34a" if pct >= 80 else ("#2563eb" if pct >= 60 else "#64748b")
@@ -319,7 +319,6 @@ elif selected_page == "Probabilities":
     if st.button("📸 Prepare 100% & 80%+ Shortlist PNG", type="primary"):
         png_data = html_to_png_bytes(shortlist_html, width=1240, height=dyn_height)
         st.download_button("⬇️ Download Shortlist (.PNG)", png_data, f"Shortlist_100_80_{home_team}_vs_{away_team}_{f_date}.png".replace(" ", "_"), "image/png")
-
 elif selected_page == "Accumulator":
     st.title("🎯 Hit Rate & Poisson Accumulator Builder")
     sel_date_str = render_week_date_bar("acc")
