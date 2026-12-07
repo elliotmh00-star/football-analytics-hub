@@ -298,7 +298,7 @@ elif selected_page == "Probabilities":
         png_data = html_to_png_bytes(shortlist_html, width=1240, height=dyn_height)
         st.download_button("⬇️ Download Shortlist (.PNG)", png_data, f"Shortlist_100_80_{home_team}_vs_{away_team}_{f_date}.png".replace(" ", "_"), "image/png")
 
-        elif selected_page == "Accumulator":
+elif selected_page == "Accumulator":
     st.title("🎯 Hit Rate & Poisson Accumulator Builder")
     sel_date_str = render_week_date_bar("acc")
     fix_df = get_unplayed_fixtures()
@@ -369,7 +369,7 @@ elif selected_page == "Probabilities":
         c5.markdown(f"<div style='display:flex;align-items:center;gap:6px;padding-top:6px;'><div style='width:46px;height:42px;border-radius:10px;background:{p_col};color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;'>{r['poisson']:.0f}%</div><span style='font-size:11px;color:#64748b;'>Poisson</span></div>", unsafe_allow_html=True)
         st.markdown("<hr style='margin:6px 0;border:none;border-top:1px solid #e2e8f0;'>", unsafe_allow_html=True)
 
-        elif selected_page == "Results":
+elif selected_page == "Results":
     st.title("🏆 Completed Match Results & Standings")
     df_all_res = load_team_data("All Competitions")
     if df_all_res.empty:
