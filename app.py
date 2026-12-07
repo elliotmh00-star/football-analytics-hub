@@ -269,10 +269,32 @@ elif selected_page == "Probabilities":
     if search_txt.strip():
         view_df = view_df[view_df["Market"].str.contains(search_txt.strip(), case=False, na=False)]
 
-    st.dataframe(
-        view_df[["Market", "Home L5 Hit Rate", "Away L5 Hit Rate", "Poisson %"]],
-        column_config={"Poisson %": st.column_config.ProgressColumn("Poisson Chance", format="%.1f%%", min_value=0, max_value=100)},
-        use_container_width=True, hide_index=True
+        rows_html = ""
+    for _, r in view_df.head(60).iterrows():
+        pct = float(r["Poisson %"])
+        bar_col = "#16a34a" if pct >= 80 else ("#2563eb" if pct >= 60 else "#64748b")
+        rows_html += (
+            f"<tr style='border-bottom:1px solid #e2e8f0;'>"
+            f"<td style='text-align:left;padding:7px 10px;font-weight:600;color:#0f172a;'>{r['Market']}</td>"
+            f"<td style='padding:7px 10px;font-size:12px;color:#334155;'>{r['Home L5 Hit Rate']}</td>"
+            f"<td style='padding:7px 10px;font-size:12px;color:#334155;'>{r['Away L5 Hit Rate']}</td>"
+            f"<td style='padding:7px 10px;width:190px;'>"
+            f"<div style='display:flex;align-items:center;gap:8px;'>"
+            f"<div style='flex:1;height:8px;background:#e2e8f0;border-radius:4px;overflow:hidden;'>"
+            f"<div style='width:{pct:.1f}%;height:100%;background:{bar_col};'></div></div>"
+            f"<span style='font-weight:700;font-size:12px;color:#0f172a;min-width:44px;text-align:right;'>{pct:.1f}%</span>"
+            f"</div></td></tr>"
+        )
+    if not rows_html:
+        rows_html = "<tr><td colspan='4' style='padding:14px;color:#64748b;'>No markets match your current filters.</td></tr>"
+
+    st.markdown(
+        "<div style='max-height:420px;overflow-y:auto;background:#fff;border-radius:10px;border:1px solid #cbd5e1;box-shadow:0 1px 3px rgba(0,0,0,0.06);margin-bottom:16px;'>"
+        "<table style='width:100%;border-collapse:collapse;text-align:center;font-family:Segoe UI,Arial,sans-serif;font-size:12.5px;'>"
+        "<thead style='position:sticky;top:0;background:#f8fafc;color:#475569;border-bottom:1px solid #cbd5e1;z-index:2;'>"
+        "<tr><th style='text-align:left;padding:8px 10px;'>Market</th><th style='padding:8px 10px;'>Home L5 Hit Rate</th><th style='padding:8px 10px;'>Away L5 Hit Rate</th><th style='padding:8px 10px;'>Poisson Chance</th></tr>"
+        f"</thead><tbody>{rows_html}</tbody></table></div>",
+        unsafe_allow_html=True
     )
 
     h_hdr, h_ctrl = st.columns([2.5, 1])

@@ -14,20 +14,14 @@ def _html_form_dots(hits_list, pad_to=5, size=10):
     parts.append("</span>")
     return "".join(parts)
 
-def last5_rate_str(series, thresh, is_exact=False, as_html=False):
+def last5_rate_str(series, thresh, is_exact=False):
     s = series.tail(5)
     if s.empty:
-        return (_html_form_dots([], 5) if as_html else "⚪⚪⚪⚪⚪"), 0.0
+        return _html_form_dots([], 5), 0.0
     hits_list = [(v == 1) if is_exact else (v >= thresh) for v in s]
-    n = len(hits_list)
-    pct = (sum(hits_list) / n) * 100
-    if as_html:
-        return _html_form_dots(hits_list, 5), pct
-    dots = "".join([
-        ("🟢\u0332" if h else "🔴\u0332") if idx == n - 1 else ("🟢" if h else "🔴")
-        for idx, h in enumerate(hits_list)
-    ]) + ("⚪" * (5 - n))
-    return dots, pct
+    pct = (sum(hits_list) / len(hits_list)) * 100
+    return _html_form_dots(hits_list, 5), pct
+
 
 
 def get_team_for_against_series(df, team, for_col_h, for_col_a, ag_col_h, ag_col_a):
