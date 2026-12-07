@@ -1,12 +1,11 @@
 import datetime
-import sqlite3
 import tempfile
 import pandas as pd
 import streamlit as st
 from html2image import Html2Image
 from streamlit_option_menu import option_menu
 from database import (
-    get_db_connection, read_sql_df, DB_NAME, COMPETITIONS, init_db,
+    COMPETITIONS, init_db, read_sql_df,
     save_team_default_lineup, get_team_default_lineup, delete_team_default_lineup
 )
 from importer import parse_fbref_html, parse_fbref_fixtures_html
@@ -21,7 +20,6 @@ from probability_engine import (
     generate_all_market_probabilities, get_player_props_by_hit_rate,
     build_100_pct_shortlist_html, generate_slate_accumulator_feeds
 )
-
 
 st.set_page_config(page_title="Football Analytics & Poisson Hub", layout="wide")
 init_db()
@@ -41,6 +39,15 @@ st.markdown("""
         background-color: #ffffff;
         padding-top: 6px;
         padding-bottom: 6px;
+    }
+    @media (max-width: 768px) {
+        div[data-testid="stVerticalBlock"] > div:has(iframe[title="streamlit_option_menu.option_menu"]) {
+            position: relative !important;
+        }
+        .block-container {
+            padding-left: 0.6rem !important;
+            padding-right: 0.6rem !important;
+        }
     }
 </style>
 """, unsafe_allow_html=True)
@@ -89,7 +96,6 @@ def get_unplayed_fixtures():
         return fix_df
     played_keys = set(zip(played_df["date"], played_df["home_team"], played_df["away_team"]))
     return fix_df[[((r["date"], r["home_team"], r["away_team"]) not in played_keys) for _, r in fix_df.iterrows()]].reset_index(drop=True)
-
 
 def get_available_pools_for_teams(df_all, home_team, away_team):
     sub = df_all[(df_all["home_team"].isin([home_team, away_team])) | (df_all["away_team"].isin([home_team, away_team]))]
@@ -142,7 +148,6 @@ if selected_page == "Stat Pack":
     avail_pools = get_available_pools_for_teams(df_all, home_team, away_team)
     model_pool = col_c.selectbox("Stats Database Pool", avail_pools, key="sp_pool")
     df_pool, p_pool = load_team_data(model_pool), load_player_data(model_pool)
-
 
     saved_h_form, saved_h_xi = get_team_default_lineup(home_team)
     saved_a_form, saved_a_xi = get_team_default_lineup(away_team)
@@ -251,8 +256,8 @@ elif selected_page == "Probabilities":
 
     avail_pools = get_available_pools_for_teams(df_all, home_team, away_team)
     model_pool = c2.selectbox("Stats Database Pool", avail_pools, key="prob_pool")
-    df_pool, p_pool = load_team_data(model_pool), load_player_data(model_pool)
 
+    df_pool, p_pool = load_team_data(model_pool), load_player_data(model_pool)
     pois = calculate_match_poisson(df_pool, home_team, away_team, default_ref)
     if not pois:
         st.warning("Not enough completed matches in this database pool to calculate probabilities.")
@@ -371,6 +376,7 @@ elif selected_page == "Accumulator":
         c4.markdown(f"<div style='display:flex;align-items:center;gap:6px;padding-top:6px;'><div style='width:42px;height:42px;border-radius:50%;border:3.5px solid {hr_col};display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:800;color:#0f172a;'>{r['hit_rate']}%</div><span style='font-size:11px;color:#64748b;'>Last 5</span></div>", unsafe_allow_html=True)
         c5.markdown(f"<div style='display:flex;align-items:center;gap:6px;padding-top:6px;'><div style='width:46px;height:42px;border-radius:10px;background:{p_col};color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;'>{r['poisson']:.0f}%</div><span style='font-size:11px;color:#64748b;'>Poisson</span></div>", unsafe_allow_html=True)
         st.markdown("<hr style='margin:6px 0;border:none;border-top:1px solid #e2e8f0;'>", unsafe_allow_html=True)
+
 elif selected_page == "Results":
     st.title("🏆 Completed Match Results")
     df_res = load_team_data("All Competitions")
@@ -445,4 +451,3 @@ elif selected_page == "Database":
     st.dataframe(read_sql_df("SELECT * FROM team_matches ORDER BY date DESC"), use_container_width=True)
     st.subheader("Player Match Logs")
     st.dataframe(read_sql_df("SELECT * FROM player_matches ORDER BY date DESC, squad, minutes DESC"), use_container_width=True)
-

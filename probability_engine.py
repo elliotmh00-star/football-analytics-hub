@@ -92,7 +92,6 @@ def generate_all_market_probabilities(df, home_team, away_team, pois):
 
     return pd.DataFrame(rows).sort_values("Poisson %", ascending=False).reset_index(drop=True)
 def get_player_props_by_hit_rate(p_df, home_team, away_team, min_rate=80, min_apps=1):
-    """Finds player props hitting at least min_rate% (e.g. 100% or 80%+) over their last 5 apps."""
     rows = []
     checks = [
         ("1+ Shots", "shots", 1), ("2+ Shots", "shots", 2),
@@ -155,58 +154,38 @@ def build_100_pct_shortlist_html(home_team, away_team, comp, f_date, f_time, m_1
             for _, r in df_sub.head(12).iterrows()
         ])
 
+    sl_css = (
+        "<style>"
+        ".sl-grid { display:grid; grid-template-columns:1.1fr 1fr; gap:14px; align-items:stretch; }"
+        ".sl-hdr { background:linear-gradient(90deg," + hc + " 0%,#0f172a 50%," + ac + " 100%); color:#fff; border-radius:10px; padding:15px 20px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; }"
+        "@media (max-width: 900px) {"
+        "  .sl-grid { grid-template-columns:1fr !important; }"
+        "  .sl-hdr { flex-direction:column; gap:6px; text-align:center; padding:12px; }"
+        "}"
+        "</style>"
+    )
     header = (
-        f"<div style='background:linear-gradient(90deg,{hc} 0%,#0f172a 50%,{ac} 100%);color:#fff;border-radius:10px;padding:15px 20px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;'>"
-        f"<div style='font-size:22px;font-weight:800;'>{home_team}</div>"
+        f"<div class='sl-hdr'>"
+        f"<div style='font-size:20px;font-weight:800;'>{home_team}</div>"
         f"<div style='text-align:center;'>"
         f"<div style='font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:#93c5fd;font-weight:700;'>100% & 80%+ Hit Rate Shortlist</div>"
-        f"<div style='font-size:16px;font-weight:800;margin:2px 0;'>VS</div>"
+        f"<div style='font-size:14px;font-weight:800;margin:2px 0;'>VS</div>"
         f"<div style='font-size:12px;color:#e2e8f0;'>{comp} &bull; {f_date} {f_time}</div></div>"
-        f"<div style='font-size:22px;font-weight:800;'>{away_team}</div></div>"
+        f"<div style='font-size:20px;font-weight:800;'>{away_team}</div></div>"
     )
-
     card_style = "background:#fff;border-radius:10px;padding:10px;box-shadow:0 1px 3px rgba(0,0,0,0.08);height:100%;"
-
-    box_m100 = (
-        f"<div style='{card_style}'>"
-        "<div style='background:#0f172a;color:#fff;padding:6px 10px;border-radius:6px;font-size:11.5px;font-weight:700;text-align:center;margin-bottom:6px;'>TEAM & MATCH MARKETS (100% LAST 5)</div>"
-        "<table style='width:100%;border-collapse:collapse;text-align:center;font-size:11.5px;'>"
-        "<tr style='background:#f1f5f9;color:#334155;'><th style='text-align:left;padding:5px 8px;'>Market</th><th>Home L5</th><th>Away L5</th><th>Poisson</th></tr>"
-        f"{render_m_rows(m_100, 'No 100% both-side team markets yet.')}</table></div>"
-    )
-
-    box_p100 = (
-        f"<div style='{card_style}'>"
-        "<div style='background:#0f172a;color:#fff;padding:6px 10px;border-radius:6px;font-size:11.5px;font-weight:700;text-align:center;margin-bottom:6px;'>SQUAD PLAYER PROPS (100% LAST 5)</div>"
-        "<table style='width:100%;border-collapse:collapse;text-align:center;font-size:11.5px;'>"
-        "<tr style='background:#f1f5f9;color:#334155;'><th style='text-align:left;padding:5px 8px;'>Player</th><th>Prop</th><th>Last 5</th><th>Avg</th><th>Poisson</th></tr>"
-        f"{render_p_rows(p_100, 'No 100% squad player props yet.')}</table></div>"
-    )
-
-    box_m80 = (
-        f"<div style='{card_style}'>"
-        "<div style='background:#1e3a8a;color:#fff;padding:6px 10px;border-radius:6px;font-size:11.5px;font-weight:700;text-align:center;margin-bottom:6px;'>TEAM & MATCH MARKETS (80%+ LAST 5)</div>"
-        "<table style='width:100%;border-collapse:collapse;text-align:center;font-size:11.5px;'>"
-        "<tr style='background:#f1f5f9;color:#334155;'><th style='text-align:left;padding:5px 8px;'>Market</th><th>Home L5</th><th>Away L5</th><th>Poisson</th></tr>"
-        f"{render_m_rows(m_80, 'No 80%+ team markets yet.')}</table></div>"
-    )
-
-    box_p80 = (
-        f"<div style='{card_style}'>"
-        "<div style='background:#1e3a8a;color:#fff;padding:6px 10px;border-radius:6px;font-size:11.5px;font-weight:700;text-align:center;margin-bottom:6px;'>SQUAD PLAYER PROPS (80% LAST 5)</div>"
-        "<table style='width:100%;border-collapse:collapse;text-align:center;font-size:11.5px;'>"
-        "<tr style='background:#f1f5f9;color:#334155;'><th style='text-align:left;padding:5px 8px;'>Player</th><th>Prop</th><th>Last 5</th><th>Avg</th><th>Poisson</th></tr>"
-        f"{render_p_rows(p_80, 'No 80% squad player props yet.')}</table></div>"
-    )
+    box_m100 = f"<div style='{card_style}'><div style='background:#0f172a;color:#fff;padding:6px 10px;border-radius:6px;font-size:11.5px;font-weight:700;text-align:center;margin-bottom:6px;'>TEAM & MATCH MARKETS (100% LAST 5)</div><table style='width:100%;border-collapse:collapse;text-align:center;font-size:11.5px;'><tr style='background:#f1f5f9;color:#334155;'><th style='text-align:left;padding:5px 8px;'>Market</th><th>Home L5</th><th>Away L5</th><th>Poisson</th></tr>{render_m_rows(m_100, 'No 100% both-side team markets yet.')}</table></div>"
+    box_p100 = f"<div style='{card_style}'><div style='background:#0f172a;color:#fff;padding:6px 10px;border-radius:6px;font-size:11.5px;font-weight:700;text-align:center;margin-bottom:6px;'>SQUAD PLAYER PROPS (100% LAST 5)</div><table style='width:100%;border-collapse:collapse;text-align:center;font-size:11.5px;'><tr style='background:#f1f5f9;color:#334155;'><th style='text-align:left;padding:5px 8px;'>Player</th><th>Prop</th><th>Last 5</th><th>Avg</th><th>Poisson</th></tr>{render_p_rows(p_100, 'No 100% squad player props yet.')}</table></div>"
+    box_m80 = f"<div style='{card_style}'><div style='background:#1e3a8a;color:#fff;padding:6px 10px;border-radius:6px;font-size:11.5px;font-weight:700;text-align:center;margin-bottom:6px;'>TEAM & MATCH MARKETS (80%+ LAST 5)</div><table style='width:100%;border-collapse:collapse;text-align:center;font-size:11.5px;'><tr style='background:#f1f5f9;color:#334155;'><th style='text-align:left;padding:5px 8px;'>Market</th><th>Home L5</th><th>Away L5</th><th>Poisson</th></tr>{render_m_rows(m_80, 'No 80%+ team markets yet.')}</table></div>"
+    box_p80 = f"<div style='{card_style}'><div style='background:#1e3a8a;color:#fff;padding:6px 10px;border-radius:6px;font-size:11.5px;font-weight:700;text-align:center;margin-bottom:6px;'>SQUAD PLAYER PROPS (80% LAST 5)</div><table style='width:100%;border-collapse:collapse;text-align:center;font-size:11.5px;'><tr style='background:#f1f5f9;color:#334155;'><th style='text-align:left;padding:5px 8px;'>Player</th><th>Prop</th><th>Last 5</th><th>Avg</th><th>Poisson</th></tr>{render_p_rows(p_80, 'No 80% squad player props yet.')}</table></div>"
 
     return (
-        "<div style='font-family:Segoe UI,Arial,sans-serif;background:#f1f5f9;color:#111827;padding:16px;border-radius:12px;border:1px solid #cbd5e1;'>"
-        f"{header}<div style='display:grid;grid-template-columns:1.1fr 1fr;gap:14px;align-items:stretch;'>{box_m100}{box_p100}{box_m80}{box_p80}</div>"
-        "<div style='margin-top:12px;font-size:11px;color:#64748b;display:flex;justify-content:space-between;'>"
+        f"{sl_css}<div style='font-family:Segoe UI,Arial,sans-serif;background:#f1f5f9;color:#111827;padding:12px;border-radius:12px;border:1px solid #cbd5e1;'>"
+        f"{header}<div class='sl-grid'>{box_m100}{box_p100}{box_m80}{box_p80}</div>"
+        "<div style='margin-top:12px;font-size:11px;color:#64748b;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;'>"
         "<span>🟢 Hit &nbsp; 🔴 Miss &nbsp; ⚪ Fewer than 5 games (Oldest &rarr; Newest)</span>"
         "<span>Football Analytics & Poisson Hub</span></div></div>"
     )
-
 def generate_slate_accumulator_feeds(slate_df, df_pool, calc_poisson_fn, venue_split=False):
     items = []
 
