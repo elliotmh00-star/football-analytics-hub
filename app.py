@@ -269,7 +269,7 @@ elif selected_page == "Probabilities":
     if search_txt.strip():
         view_df = view_df[view_df["Market"].str.contains(search_txt.strip(), case=False, na=False)]
 
-        rows_html = ""
+    rows_html = ""
     for _, r in view_df.head(60).iterrows():
         pct = float(r["Poisson %"])
         bar_col = "#16a34a" if pct >= 80 else ("#2563eb" if pct >= 60 else "#64748b")
@@ -296,7 +296,6 @@ elif selected_page == "Probabilities":
         f"</thead><tbody>{rows_html}</tbody></table></div>",
         unsafe_allow_html=True
     )
-
 
     h_hdr, h_ctrl = st.columns([2.5, 1])
     h_hdr.subheader("🔥 100% & 80%+ Last-5 Hit Rate Shortlist")
