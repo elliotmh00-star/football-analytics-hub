@@ -106,7 +106,7 @@ def fetch_slate_odds(slate_df, bookie_choice="Best UK Price (PP / Sky / Virgin)"
         if events is None:
             try:
                 resp = requests.get(
-                    f"{ODDS_API_BASE}/sports/{skey}/odds",
+                    f"{ODDS_API_BASE}/sports/{skey}/odds/",
                     headers=REQ_HEADERS,
                     params={"apiKey": api_key, "regions": "uk", "markets": "h2h,totals", "oddsFormat": "decimal"},
                     timeout=20
@@ -116,7 +116,7 @@ def fetch_slate_odds(slate_df, bookie_choice="Best UK Price (PP / Sky / Virgin)"
 
             ct = resp.headers.get("Content-Type", "")
             if resp.status_code != 200 or "json" not in ct.lower():
-                return {}, f"Odds API error ({resp.status_code}, {ct}): {resp.text[:160]}"
+                return {}, f"URL: {resp.url.split('?')[0]} | Status: {resp.status_code} | Type: {ct} | Body: {resp.text[:100]}"
 
             events = resp.json()
             credits_used += 2
@@ -172,7 +172,7 @@ def fetch_single_match_props(comp, home_team, away_team, event_id, bookie_choice
 
     if ev_data is None:
         resp = requests.get(
-            f"{ODDS_API_BASE}/sports/{skey}/events/{event_id}/odds",
+            f"{ODDS_API_BASE}/sports/{skey}/events/{event_id}/odds/",
             headers=REQ_HEADERS,
             params={"apiKey": api_key, "regions": "uk", "markets": "btts,team_totals", "oddsFormat": "decimal"},
             timeout=20
@@ -203,7 +203,6 @@ def fetch_single_match_props(comp, home_team, away_team, event_id, bookie_choice
 
     msg = f"Loaded match props (~{credits_used} credits used)." if credits_used > 0 else "Loaded cached props (0 credits)."
     return props, msg
-
 def _est_fair_odds(poisson_pct):
     p = max(min(float(poisson_pct) / 100.0, 0.88), 0.12)
     return round(max((1.0 / p) * 0.94, 1.12), 2)
@@ -236,7 +235,6 @@ def build_multi_match_builders(priced_df, market_mode="All"):
         df = df[df["category"] == "Goals"]
 
     df = df.sort_values(["is_live", "hit_rate", "poisson"], ascending=[False, False, False])
-    # Include both safe high-probability legs and higher-priced legs per fixture so ~2.0, ~4.0, and ~10.0 all find matches
     safe_pool = df[df["odds"] <= 1.75].groupby("fixture").head(1)
     bold_pool = df[(df["odds"] > 1.75) & (df["odds"] <= 3.40)].groupby("fixture").head(1)
     candidates = pd.concat([safe_pool, bold_pool]).drop_duplicates(subset=["fixture", "title"]).to_dict("records")
