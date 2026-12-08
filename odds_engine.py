@@ -58,7 +58,7 @@ def _set_cached_json(cache_key, payload):
 def _resolve_active_sport_keys(api_key):
     cached = _get_cached_json("oddsapi_active_sports", max_age_hours=24)
     if cached is None:
-        resp = requests.get(f"{ODDS_API_BASE}/sports/?apiKey={api_key}", timeout=15)
+        resp = requests.get(f"{ODDS_API_BASE}/sports?apiKey={api_key}", timeout=15)
         if resp.status_code == 200 and "json" in resp.headers.get("Content-Type", "").lower():
             cached = resp.json()
             _set_cached_json("oddsapi_active_sports", cached)
@@ -128,7 +128,7 @@ def fetch_slate_odds(slate_df, bookie_choice="Best UK Price (PP / Sky / Virgin)"
 
             ct = resp.headers.get("Content-Type", "")
             if resp.status_code != 200 or "json" not in ct.lower():
-                return {}, f"Odds API error ({resp.status_code}): {resp.text[:140]}"
+                return {}, f"Tried '{skey}' -> {resp.url.split('?')[0]} | Sports: {list(active_keys.values())}"
 
             events = resp.json()
             credits_used += 2
