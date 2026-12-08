@@ -60,6 +60,27 @@ def _set_cached_json(cache_key, payload):
     conn.commit()
     conn.close()
 
+def _resolve_active_sport_keys(api_key):
+    cached = _get_cached_json("oddsapi_active_sports", max_age_hours=24)
+    if cached is None:
+        resp = requests.get(f"{ODDS_API_BASE}/sports", headers=REQ_HEADERS, params={"apiKey": api_key}, timeout=15)
+        if resp.status_code == 200 and "json" in resp.headers.get("Content-Type", "").lower():
+            cached = resp.json()
+            _set_cached_json("oddsapi_active_sports", cached)
+        else:
+            return SPORT_KEYS
+    resolved = dict(SPORT_KEYS)
+    for sp in cached:
+        title = sp.get("title", "").lower()
+        key = sp.get("key", "")
+        if "epl" in key or ("premier league" in title and "england" in sp.get("group", "").lower()):
+            resolved["Premier League"] = key
+        elif "champions league" in title and "uefa" in title:
+            resolved["Champions League"] = key
+        elif "europa league" in title and "uefa" in title:
+            resolved["Europa League"] = key
+    return resolved
+
 def _pick_bookmaker_price(bookmakers_list, pref_keys, outcome_matcher):
     best_odd, best_bm = None, None
     for bm in bookmakers_list:
@@ -83,14 +104,14 @@ def _pick_bookmaker_price(bookmakers_list, pref_keys, outcome_matcher):
                             best_odd = price
                             best_bm = bm.get("title", bm.get("key", "UK"))
     return best_odd, best_bm
-
 def fetch_slate_odds(slate_df, bookie_choice="Best UK Price (PP / Sky / Virgin)", force_refresh=False):
     api_key = _get_api_key()
     if not api_key:
         return {}, "Missing ODDS_API_KEY in Streamlit Secrets."
 
     pref_keys = UK_BOOKMAKERS.get(bookie_choice, UK_BOOKMAKERS["Best UK Price (PP / Sky / Virgin)"])
-    comps_present = [c for c in slate_df["competition"].unique() if c in SPORT_KEYS]
+    active_keys = _resolve_active_sport_keys(api_key)
+    comps_present = [c for c in slate_df["competition"].unique() if c in active_keys]
     if not comps_present:
         return {}, "No Premier League, Champions League, or Europa League fixtures in this slate."
 
@@ -99,7 +120,7 @@ def fetch_slate_odds(slate_df, bookie_choice="Best UK Price (PP / Sky / Virgin)"
     rem_credits = None
 
     for comp in comps_present:
-        skey = SPORT_KEYS[comp]
+        skey = active_keys[comp]
         ckey = f"oddsapi_bulk_{skey}"
         events = None if force_refresh else _get_cached_json(ckey, max_age_hours=6)
 
@@ -116,7 +137,7 @@ def fetch_slate_odds(slate_df, bookie_choice="Best UK Price (PP / Sky / Virgin)"
 
             ct = resp.headers.get("Content-Type", "")
             if resp.status_code != 200 or "json" not in ct.lower():
-                return {}, f"URL: {resp.url.split('?')[0]} | Status: {resp.status_code} | Type: {ct} | Body: {resp.text[:100]}"
+                return {}, f"URL: {resp.url.split('?')[0]} | Status: {resp.status_code} | Body: {resp.text[:100]}"
 
             events = resp.json()
             credits_used += 2
@@ -164,7 +185,8 @@ def fetch_single_match_props(comp, home_team, away_team, event_id, bookie_choice
     if not api_key or not event_id or comp not in SPORT_KEYS:
         return {}, "No event ID found for this match."
 
-    skey = SPORT_KEYS[comp]
+    active_keys = _resolve_active_sport_keys(api_key)
+    skey = active_keys.get(comp, SPORT_KEYS[comp])
     pref_keys = UK_BOOKMAKERS.get(bookie_choice, UK_BOOKMAKERS["Best UK Price (PP / Sky / Virgin)"])
     ckey = f"oddsapi_ev_{event_id}"
     ev_data = None if force_refresh else _get_cached_json(ckey, max_age_hours=6)
