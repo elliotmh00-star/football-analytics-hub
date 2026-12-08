@@ -137,7 +137,7 @@ def fetch_slate_odds(slate_df, bookie_choice="Best UK Price (PP / Sky / Virgin)"
 
             ct = resp.headers.get("Content-Type", "")
             if resp.status_code != 200 or "json" not in ct.lower():
-                return {}, f"URL: {resp.url.split('?')[0]} | Status: {resp.status_code} | Body: {resp.text[:100]}"
+                return {}, f"Key: '{skey}' | Active: {list(active_keys.values())} | Status: {resp.status_code}"
 
             events = resp.json()
             credits_used += 2
