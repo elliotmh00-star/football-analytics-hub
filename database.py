@@ -152,7 +152,7 @@ def init_db():
             players_json TEXT
         )
     """)
-        c.execute("""
+    c.execute("""
         CREATE TABLE IF NOT EXISTS cached_odds (
             cache_key TEXT PRIMARY KEY,
             updated_at TEXT,
@@ -161,6 +161,7 @@ def init_db():
     """)
     conn.close()
     return True
+
 
 def save_team_default_lineup(team, formation, players_list):
     conn = get_db_connection()
