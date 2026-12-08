@@ -152,6 +152,13 @@ def init_db():
             players_json TEXT
         )
     """)
+        c.execute("""
+        CREATE TABLE IF NOT EXISTS cached_odds (
+            cache_key TEXT PRIMARY KEY,
+            updated_at TEXT,
+            odds_json TEXT
+        )
+    """)
     conn.close()
     return True
 

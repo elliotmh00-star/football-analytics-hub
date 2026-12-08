@@ -7,3 +7,4 @@ lxml
 html2image
 streamlit-option-menu
 libsql-client
+requests

@@ -20,6 +20,11 @@ from probability_engine import (
     generate_all_market_probabilities, get_player_props_by_hit_rate,
     build_100_pct_shortlist_html, generate_slate_accumulator_feeds
 )
+from odds_engine import (
+    UK_BOOKMAKERS, fetch_slate_odds, fetch_single_match_props,
+    attach_odds_to_feed, build_multi_match_builders, build_single_match_builder
+)
+
 
 st.set_page_config(page_title="Football Analytics & Poisson Hub", layout="wide")
 init_db()
@@ -319,8 +324,50 @@ elif selected_page == "Probabilities":
     if st.button("📸 Prepare 100% & 80%+ Shortlist PNG", type="primary"):
         png_data = html_to_png_bytes(shortlist_html, width=1240, height=dyn_height)
         st.download_button("⬇️ Download Shortlist (.PNG)", png_data, f"Shortlist_100_80_{home_team}_vs_{away_team}_{f_date}.png".replace(" ", "_"), "image/png")
+        st.divider()
+
+    st.subheader("🛠️ Single-Match Bet Builder (Target Odds)")
+    sb1, sb2, sb3 = st.columns([1.4, 1.4, 1.1])
+    sm_bookie = sb1.selectbox("Bookmaker", list(UK_BOOKMAKERS.keys()), key="sm_bookie")
+    sm_target = sb2.slider("Target Builder Odds", min_value=1.50, max_value=15.00, value=3.50, step=0.25, format="%.2f", key="sm_target")
+    fetch_sm = sb3.button("⚡ Fetch Live UK Odds", key="btn_sm_odds", use_container_width=True)
+
+    sm_key = f"sm_odds_{home_team}_{away_team}_{f_date}_{sm_bookie}"
+    if fetch_sm:
+        slate_one = pd.DataFrame([{"competition": f_comp, "home_team": home_team, "away_team": away_team}])
+        ev_map, msg1 = fetch_slate_odds(slate_one, bookie_choice=sm_bookie)
+        m_dict = ev_map.get(f"{home_team} v {away_team}", {})
+        if m_dict.get("_event_id"):
+            p_dict, msg2 = fetch_single_match_props(f_comp, home_team, away_team, m_dict["_event_id"], bookie_choice=sm_bookie)
+            m_dict.update(p_dict)
+            st.toast(f"{msg1} {msg2}")
+        else:
+            st.toast(msg1)
+        st.session_state[sm_key] = m_dict
+
+    active_m_odds = st.session_state.get(sm_key, {})
+    sm_pick = build_single_match_builder(probs_df, home_team, away_team, active_m_odds, target_odds=sm_target)
+    if sm_pick:
+        legs, est_total, comb_prob = sm_pick
+        legs_html = "".join([
+            f"<div style='display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #e2e8f0;font-size:13px;'>"
+            f"<span><b>{lg['market']}</b> <small style='color:#64748b;'>({lg['bookmaker']} • Poisson {lg['poisson']:.0f}%)</small></span>"
+            f"<span style='background:#0f172a;color:#fff;padding:2px 8px;border-radius:6px;font-weight:700;'>{lg['odds']:.2f}</span></div>"
+            for lg in legs
+        ])
+        st.markdown(
+            f"<div style='background:#fff;border-radius:10px;padding:12px 16px;border-left:5px solid #2563eb;box-shadow:0 1px 3px rgba(0,0,0,0.08);'>"
+            f"<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'>"
+            f"<span style='font-weight:800;font-size:15px;color:#0f172a;'>{home_team} vs {away_team} — {len(legs)}-Leg Builder</span>"
+            f"<span style='background:#16a34a;color:#fff;padding:4px 12px;border-radius:14px;font-weight:800;font-size:13px;'>Builder Odds: ~{est_total:.2f} (Prob {comb_prob:.1f}%)</span></div>"
+            f"{legs_html}</div>",
+            unsafe_allow_html=True
+        )
+    else:
+        st.info("Adjust the Target Builder Odds slider or click **⚡ Fetch Live UK Odds** to build a combination.")
+
 elif selected_page == "Accumulator":
-    st.title("🎯 Hit Rate & Poisson Accumulator Builder")
+    st.title("🎯 Hit Rate & Poisson Accumulator & Bet Builder")
     sel_date_str = render_week_date_bar("acc")
     fix_df = get_unplayed_fixtures()
     df_pool = load_team_data("All Competitions")
@@ -328,17 +375,40 @@ elif selected_page == "Accumulator":
         st.info("Import your Scores & Fixtures schedule and completed match reports first.")
         st.stop()
 
-    slate = fix_df[fix_df["date"] == sel_date_str]
+    s1, s2, s3, s4 = st.columns([1.3, 1.3, 1.2, 1.1])
+    slate_win = s1.selectbox("📅 Slate Window", ["Single Day", "Full Weekend / 3-Day Slate", "Current Week (7 Days)"], key="acc_win")
+    acc_bookie = s2.selectbox("🏦 Bookmaker", list(UK_BOOKMAKERS.keys()), key="acc_bookie")
+    acca_mode = s3.selectbox("🎲 Builder Type", ["All Markets", "Results Only", "Goals Only"], key="acc_mode")
+    fetch_acc_btn = s4.button("⚡ Fetch Live UK Odds", type="primary", use_container_width=True)
+
+    d_start = datetime.date.fromisoformat(sel_date_str)
+    if slate_win == "Full Weekend / 3-Day Slate":
+        d_end = d_start + datetime.timedelta(days=2)
+    elif slate_win == "Current Week (7 Days)":
+        d_end = d_start + datetime.timedelta(days=6)
+    else:
+        d_end = d_start
+
+    slate = fix_df[(fix_df["date"] >= d_start.strftime("%Y-%m-%d")) & (fix_df["date"] <= d_end.strftime("%Y-%m-%d"))]
     if slate.empty:
         upcoming = fix_df[fix_df["date"] > sel_date_str]
         if not upcoming.empty:
             nxt = upcoming.iloc[0]
-            st.warning(f"📅 **No games scheduled on {sel_date_str}.** Next matchday is **{nxt['date']}** ({nxt['competition']}).")
+            st.warning(f"📅 **No games scheduled in this window.** Next matchday is **{nxt['date']}** ({nxt['competition']}).")
             if st.button(f"Jump to Next Matchday ({nxt['date']})", type="primary"):
                 jump_to_date("acc", nxt["date"])
         else:
-            st.info(f"📅 **No games scheduled on {sel_date_str}.**")
+            st.info("📅 **No games scheduled in this window.**")
         st.stop()
+
+    odds_state_key = f"acc_odds_{d_start}_{d_end}_{acc_bookie}"
+    if fetch_acc_btn:
+        ev_map, msg = fetch_slate_odds(slate, bookie_choice=acc_bookie)
+        st.session_state[odds_state_key] = ev_map
+        st.toast(msg)
+        st.rerun()
+
+    active_odds_map = st.session_state.get(odds_state_key, {})
 
     r1_c1, r1_c2, r1_c3 = st.columns([1.2, 1.4, 1.4])
     mkt_filter = r1_c1.selectbox("Markets", ["All", "Goals", "Corners", "Cards", "Result"])
@@ -352,28 +422,57 @@ elif selected_page == "Accumulator":
 
     feed_df = generate_slate_accumulator_feeds(slate, df_pool, calculate_match_poisson, venue_split=(scope_mode.startswith("Home")))
     if feed_df.empty:
-        st.warning("Not enough completed match data for today's teams to generate hit rates yet.")
+        st.warning("Not enough completed match data for these teams to generate hit rates yet.")
         st.stop()
 
-    filtered = feed_df[(feed_df["hit_rate"] >= min_hr) & (feed_df["poisson"] >= min_pois)].copy()
+    priced_df = attach_odds_to_feed(feed_df, active_odds_map)
+    if sel_comp != "All Competitions":
+        priced_df = priced_df[priced_df["comp"] == sel_comp]
+
+    # Auto-Generated ~2.0, ~4.0, and ~10.0 Multi-Match Builders
+    st.subheader(f"🤖 Auto Bet Builders ({acca_mode} • {slate_win})")
+    builders = build_multi_match_builders(priced_df, market_mode=acca_mode)
+    b_cols = st.columns(3)
+    for col_box, (b_title, _, b_data) in zip(b_cols, builders):
+        with col_box:
+            if b_data:
+                combo, tot_o, comb_p = b_data
+                legs_html = "".join([
+                    f"<div style='padding:5px 0;border-bottom:1px solid #e2e8f0;font-size:12px;'>"
+                    f"<div style='display:flex;justify-content:space-between;'><b>{c['title']}</b><span style='font-weight:800;color:#2563eb;'>{c['odds']:.2f}</span></div>"
+                    f"<div style='font-size:11px;color:#64748b;'>{c['fixture']} &bull; {c['bookmaker']} (L5 {c['hit_rate']}%)</div></div>"
+                    for c in combo
+                ])
+                st.markdown(
+                    f"<div style='background:#fff;border-radius:10px;padding:10px 12px;border-top:4px solid #0f172a;box-shadow:0 1px 3px rgba(0,0,0,0.08);height:100%;'>"
+                    f"<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;'>"
+                    f"<span style='font-weight:800;font-size:13px;color:#0f172a;'>{b_title}</span>"
+                    f"<span style='background:#16a34a;color:#fff;padding:2px 8px;border-radius:10px;font-weight:800;font-size:12px;'>{tot_o:.2f}</span></div>"
+                    f"{legs_html}</div>",
+                    unsafe_allow_html=True
+                )
+            else:
+                st.info(f"{b_title}: Not enough qualifying fixtures in this window.")
+
+    st.divider()
+    filtered = priced_df[(priced_df["hit_rate"] >= min_hr) & (priced_df["poisson"] >= min_pois)].copy()
     if mkt_filter != "All":
         filtered = filtered[filtered["category"] == mkt_filter]
-    if sel_comp != "All Competitions":
-        filtered = filtered[filtered["comp"] == sel_comp]
 
     filtered = filtered.sort_values(["hit_rate", "poisson"], ascending=[False, False]).reset_index(drop=True)
-    st.caption(f"Showing **{len(filtered)}** of {len(feed_df)} markets • {scope_mode}")
+    st.caption(f"Showing **{len(filtered)}** of {len(priced_df)} markets • {scope_mode}")
 
-    h_col1, h_col2, h_col3, h_col4, h_col5 = st.columns([0.7, 2.8, 2.3, 1.1, 1.1])
+    h_col1, h_col2, h_col3, h_col4, h_col5, h_col6 = st.columns([0.7, 2.5, 2.1, 1.0, 1.0, 0.9])
     h_col1.markdown("**Kick Off**")
     h_col2.markdown("**Bet / Fixture**")
     h_col3.markdown("**Form Breakdown**")
     h_col4.markdown("**Hit Rate**")
     h_col5.markdown("**Poisson %**")
+    h_col6.markdown("**Odds**")
     st.divider()
 
     for idx, r in filtered.iterrows():
-        c1, c2, c3, c4, c5 = st.columns([0.7, 2.8, 2.3, 1.1, 1.1])
+        c1, c2, c3, c4, c5, c6 = st.columns([0.7, 2.5, 2.1, 1.0, 1.0, 0.9])
         c1.markdown(f"<div style='padding-top:10px;color:#475569;font-weight:600;'>{r['time']}</div>", unsafe_allow_html=True)
         c2.markdown(
             f"<div style='font-size:15px;font-weight:700;color:#0f172a;'>{r['title']}</div>"
@@ -386,9 +485,12 @@ elif selected_page == "Accumulator":
                 st.markdown(f"<div style='font-size:12px;line-height:1.7;'><div><b>{r['exp_txt']}</b></div><div>{r['h_lbl']}: {r['h_dots']}</div><div>{r['a_lbl']}: {r['a_dots']}</div></div>", unsafe_allow_html=True)
         hr_col = "#16a34a" if r["hit_rate"] == 100 else ("#0ea5e9" if r["hit_rate"] >= 80 else "#f59e0b")
         p_col = "#16a34a" if r["poisson"] >= 75 else ("#2563eb" if r["poisson"] >= 60 else "#64748b")
-        c4.markdown(f"<div style='display:flex;align-items:center;gap:6px;padding-top:6px;'><div style='width:42px;height:42px;border-radius:50%;border:3.5px solid {hr_col};display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:800;color:#0f172a;'>{r['hit_rate']}%</div><span style='font-size:11px;color:#64748b;'>Last 5</span></div>", unsafe_allow_html=True)
-        c5.markdown(f"<div style='display:flex;align-items:center;gap:6px;padding-top:6px;'><div style='width:46px;height:42px;border-radius:10px;background:{p_col};color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;'>{r['poisson']:.0f}%</div><span style='font-size:11px;color:#64748b;'>Poisson</span></div>", unsafe_allow_html=True)
+        o_bg = "#0f172a" if r["is_live"] else "#64748b"
+        c4.markdown(f"<div style='display:flex;align-items:center;gap:6px;padding-top:6px;'><div style='width:42px;height:42px;border-radius:50%;border:3.5px solid {hr_col};display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:800;color:#0f172a;'>{r['hit_rate']}%</div></div>", unsafe_allow_html=True)
+        c5.markdown(f"<div style='display:flex;align-items:center;gap:6px;padding-top:6px;'><div style='width:46px;height:42px;border-radius:10px;background:{p_col};color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;'>{r['poisson']:.0f}%</div></div>", unsafe_allow_html=True)
+        c6.markdown(f"<div style='padding-top:6px;text-align:center;'><div style='background:{o_bg};color:#fff;padding:4px 6px;border-radius:8px;font-weight:800;font-size:12.5px;'>{r['odds']:.2f}</div><div style='font-size:10px;color:#64748b;'>{r['bookmaker']}</div></div>", unsafe_allow_html=True)
         st.markdown("<hr style='margin:6px 0;border:none;border-top:1px solid #e2e8f0;'>", unsafe_allow_html=True)
+
 
 elif selected_page == "Results":
     st.title("🏆 Completed Match Results & Standings")
@@ -575,6 +677,20 @@ elif selected_page == "Import":
 
 elif selected_page == "Database":
     st.title("🗄️ Database Records")
+    if st.button("🕒 Fix European Kick-Off Times to UK Time (-1 hr)"):
+        from database import get_db_connection
+        conn = get_db_connection()
+        euro_comps = ("Champions League", "Europa League", "Conference League", "La Liga", "Serie A", "Bundesliga", "Ligue 1")
+        rows = read_sql_df("SELECT fixture_key, time, competition FROM fixtures")
+        for _, r in rows.iterrows():
+            if r["competition"] in euro_comps and ":" in str(r["time"]):
+                hh, mm = map(int, str(r["time"]).split(":")[:2])
+                new_t = f"{(hh - 1) % 24:02d}:{mm:02d}"
+                conn.execute("UPDATE fixtures SET time = ? WHERE fixture_key = ?", (new_t, r["fixture_key"]))
+        conn.commit()
+        conn.close()
+        st.success("Updated European fixture kick-offs to UK time!")
+        st.rerun()
     st.subheader("Scheduled Fixtures")
     st.dataframe(read_sql_df("SELECT * FROM fixtures ORDER BY date ASC"), use_container_width=True)
     st.subheader("Completed Team Matches")
