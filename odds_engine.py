@@ -10,6 +10,11 @@ from database import get_db_connection, normalize_team_name
 
 ODDS_API_BASE = "https://the-odds-api.com"
 
+REQ_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "application/json",
+}
+
 SPORT_KEYS = {
     "Premier League": "soccer_epl",
     "Champions League": "soccer_uefa_champs_league",
@@ -30,7 +35,7 @@ def _get_api_key():
             key = st.secrets.get("ODDS_API_KEY", "")
         except Exception:
             key = ""
-    return str(key).strip()
+    return str(key).strip().strip('"').strip("'")
 
 def _get_cached_json(cache_key, max_age_hours=6):
     conn = get_db_connection()
@@ -68,7 +73,6 @@ def _pick_bookmaker_price(bookmakers_list, pref_keys, outcome_matcher):
                     if best_odd is None or price > best_odd:
                         best_odd = price
                         best_bm = bm.get("title", bkey)
-    # Fallback to any UK bookmaker returned if the single selected bookie hasn't priced that market yet
     if best_odd is None:
         for bm in bookmakers_list:
             for mkt in bm.get("markets", []):
@@ -103,20 +107,18 @@ def fetch_slate_odds(slate_df, bookie_choice="Best UK Price (PP / Sky / Virgin)"
             try:
                 resp = requests.get(
                     f"{ODDS_API_BASE}/sports/{skey}/odds",
+                    headers=REQ_HEADERS,
                     params={"apiKey": api_key, "regions": "uk", "markets": "h2h,totals", "oddsFormat": "decimal"},
                     timeout=20
                 )
             except Exception as e:
                 return {}, f"Network error contacting Odds API: {e}"
 
-            if resp.status_code != 200 or not resp.text.strip():
-                return {}, f"Odds API returned status {resp.status_code}: {resp.text[:140]}"
+            ct = resp.headers.get("Content-Type", "")
+            if resp.status_code != 200 or "json" not in ct.lower():
+                return {}, f"Odds API error ({resp.status_code}, {ct}): {resp.text[:160]}"
 
-            try:
-                events = resp.json()
-            except Exception:
-                return {}, f"Invalid response from Odds API ({resp.status_code}): {resp.text[:120]}"
-
+            events = resp.json()
             credits_used += 2
             rem_credits = resp.headers.get("x-requests-remaining")
             _set_cached_json(ckey, events)
@@ -169,17 +171,16 @@ def fetch_single_match_props(comp, home_team, away_team, event_id, bookie_choice
     credits_used = 0
 
     if ev_data is None:
-        try:
-            resp = requests.get(
-                f"{ODDS_API_BASE}/sports/{skey}/events/{event_id}/odds",
-                params={"apiKey": api_key, "regions": "uk", "markets": "btts,team_totals", "oddsFormat": "decimal"},
-                timeout=20
-            )
-            if resp.status_code != 200 or not resp.text.strip():
-                return {}, f"Event props unavailable ({resp.status_code})."
-            ev_data = resp.json()
-        except Exception:
-            return {}, "Could not parse event props response."
+        resp = requests.get(
+            f"{ODDS_API_BASE}/sports/{skey}/events/{event_id}/odds",
+            headers=REQ_HEADERS,
+            params={"apiKey": api_key, "regions": "uk", "markets": "btts,team_totals", "oddsFormat": "decimal"},
+            timeout=20
+        )
+        ct = resp.headers.get("Content-Type", "")
+        if resp.status_code != 200 or "json" not in ct.lower():
+            return {}, f"Event props unavailable ({resp.status_code})."
+        ev_data = resp.json()
         credits_used = 2
         _set_cached_json(ckey, ev_data)
 
@@ -202,6 +203,7 @@ def fetch_single_match_props(comp, home_team, away_team, event_id, bookie_choice
 
     msg = f"Loaded match props (~{credits_used} credits used)." if credits_used > 0 else "Loaded cached props (0 credits)."
     return props, msg
+
 def _est_fair_odds(poisson_pct):
     p = max(min(float(poisson_pct) / 100.0, 0.88), 0.12)
     return round(max((1.0 / p) * 0.94, 1.12), 2)
