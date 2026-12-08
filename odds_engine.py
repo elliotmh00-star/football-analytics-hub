@@ -10,11 +10,6 @@ from database import get_db_connection, normalize_team_name
 
 ODDS_API_BASE = "https://the-odds-api.com"
 
-REQ_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-    "Accept": "application/json",
-}
-
 SPORT_KEYS = {
     "Premier League": "soccer_epl",
     "Champions League": "soccer_uefa_champs_league",
@@ -63,7 +58,7 @@ def _set_cached_json(cache_key, payload):
 def _resolve_active_sport_keys(api_key):
     cached = _get_cached_json("oddsapi_active_sports", max_age_hours=24)
     if cached is None:
-        resp = requests.get(f"{ODDS_API_BASE}/sports", params={"apiKey": api_key}, timeout=15)
+        resp = requests.get(f"{ODDS_API_BASE}/sports/?apiKey={api_key}", timeout=15)
         if resp.status_code == 200 and "json" in resp.headers.get("Content-Type", "").lower():
             cached = resp.json()
             _set_cached_json("oddsapi_active_sports", cached)
@@ -126,17 +121,14 @@ def fetch_slate_odds(slate_df, bookie_choice="Best UK Price (PP / Sky / Virgin)"
 
         if events is None:
             try:
-                resp = requests.get(
-                    f"{ODDS_API_BASE}/sports/{skey}/odds",
-                    params={"apiKey": api_key, "regions": "uk", "markets": "h2h,totals", "oddsFormat": "decimal"},
-                    timeout=20
-                )
+                url = f"{ODDS_API_BASE}/sports/{skey}/odds/?apiKey={api_key}&regions=uk&markets=h2h,totals&oddsFormat=decimal"
+                resp = requests.get(url, timeout=20)
             except Exception as e:
                 return {}, f"Network error contacting Odds API: {e}"
 
             ct = resp.headers.get("Content-Type", "")
             if resp.status_code != 200 or "json" not in ct.lower():
-                return {}, f"KeyLen: {len(api_key)} | Starts: '{api_key[:4]}' | FinalURL: {resp.url}"
+                return {}, f"Odds API error ({resp.status_code}): {resp.text[:140]}"
 
             events = resp.json()
             credits_used += 2
@@ -192,11 +184,8 @@ def fetch_single_match_props(comp, home_team, away_team, event_id, bookie_choice
     credits_used = 0
 
     if ev_data is None:
-        resp = requests.get(
-            f"{ODDS_API_BASE}/sports/{skey}/events/{event_id}/odds",
-            params={"apiKey": api_key, "regions": "uk", "markets": "btts,team_totals", "oddsFormat": "decimal"},
-            timeout=20
-        )
+        url = f"{ODDS_API_BASE}/sports/{skey}/events/{event_id}/odds/?apiKey={api_key}&regions=uk&markets=btts,team_totals&oddsFormat=decimal"
+        resp = requests.get(url, timeout=20)
         ct = resp.headers.get("Content-Type", "")
         if resp.status_code != 200 or "json" not in ct.lower():
             return {}, f"Event props unavailable ({resp.status_code})."
