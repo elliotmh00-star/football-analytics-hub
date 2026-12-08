@@ -63,7 +63,7 @@ def _set_cached_json(cache_key, payload):
 def _resolve_active_sport_keys(api_key):
     cached = _get_cached_json("oddsapi_active_sports", max_age_hours=24)
     if cached is None:
-        resp = requests.get(f"{ODDS_API_BASE}/sports", headers=REQ_HEADERS, params={"apiKey": api_key}, timeout=15)
+        resp = requests.get(f"{ODDS_API_BASE}/sports", params={"apiKey": api_key}, timeout=15)
         if resp.status_code == 200 and "json" in resp.headers.get("Content-Type", "").lower():
             cached = resp.json()
             _set_cached_json("oddsapi_active_sports", cached)
@@ -128,7 +128,6 @@ def fetch_slate_odds(slate_df, bookie_choice="Best UK Price (PP / Sky / Virgin)"
             try:
                 resp = requests.get(
                     f"{ODDS_API_BASE}/sports/{skey}/odds",
-                    headers=REQ_HEADERS,
                     params={"apiKey": api_key, "regions": "uk", "markets": "h2h,totals", "oddsFormat": "decimal"},
                     timeout=20
                 )
@@ -195,7 +194,6 @@ def fetch_single_match_props(comp, home_team, away_team, event_id, bookie_choice
     if ev_data is None:
         resp = requests.get(
             f"{ODDS_API_BASE}/sports/{skey}/events/{event_id}/odds",
-            headers=REQ_HEADERS,
             params={"apiKey": api_key, "regions": "uk", "markets": "btts,team_totals", "oddsFormat": "decimal"},
             timeout=20
         )
