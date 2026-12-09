@@ -197,6 +197,8 @@ def init_db():
         )
     """)
     conn.close()
+    standardize_existing_team_names()
+
     return True
 
 
