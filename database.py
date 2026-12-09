@@ -72,14 +72,22 @@ TEAM_ALIASES = {
     "ipswich town": "Ipswich",
     "leicester city": "Leicester",
     "leeds united": "Leeds",
-
+    "Shakhtar": "Shakhtar Donetsk", "Shakhtar D.": "Shakhtar Donetsk",
+    "Shakhtar D": "Shakhtar Donetsk", "Shakhtar Donetsk": "Shakhtar Donetsk",
+    "shakhtar": "Shakhtar Donetsk", "shakhtar d.": "Shakhtar Donetsk",
+    "shakhtar d": "Shakhtar Donetsk", "shakhtar donetsk": "Shakhtar Donetsk",
 }
 
 def normalize_team_name(name):
     if not name:
         return name
     clean = str(name).strip()
-    return TEAM_ALIASES.get(clean, clean)
+    if clean in TEAM_ALIASES:
+        return TEAM_ALIASES[clean]
+    low = clean.lower().rstrip(".").strip()
+    if low in TEAM_ALIASES:
+        return TEAM_ALIASES[low]
+    return clean
 
 def _get_turso_creds():
     url = os.environ.get("TURSO_URL")
@@ -143,6 +151,28 @@ def read_sql_df(query, params=()):
     rows = cur.fetchall()
     conn.close()
     return pd.DataFrame(rows, columns=cols)
+def standardize_existing_team_names():
+    conn = get_db_connection()
+    c = conn.cursor()
+    changed = False
+    for fk, ht, at in c.execute("SELECT fixture_key, home_team, away_team FROM fixtures").fetchall():
+        n_ht, n_at = normalize_team_name(ht), normalize_team_name(at)
+        if (n_ht, n_at) != (ht, at):
+            c.execute("UPDATE fixtures SET home_team = ?, away_team = ? WHERE fixture_key = ?", (n_ht, n_at, fk))
+            changed = True
+    for mid, ht, at in c.execute("SELECT match_id, home_team, away_team FROM team_matches").fetchall():
+        n_ht, n_at = normalize_team_name(ht), normalize_team_name(at)
+        if (n_ht, n_at) != (ht, at):
+            c.execute("UPDATE team_matches SET home_team = ?, away_team = ? WHERE match_id = ?", (n_ht, n_at, mid))
+            changed = True
+    for pid, sq, opp in c.execute("SELECT id, squad, opponent FROM player_matches").fetchall():
+        n_sq, n_opp = normalize_team_name(sq), normalize_team_name(opp)
+        if (n_sq, n_opp) != (sq, opp):
+            c.execute("UPDATE player_matches SET squad = ?, opponent = ? WHERE id = ?", (n_sq, n_opp, pid))
+            changed = True
+    if changed:
+        conn.commit()
+    conn.close()
 
 @st.cache_resource(show_spinner=False)
 def init_db():
@@ -155,7 +185,7 @@ def init_db():
             home_shots INTEGER, away_shots INTEGER, home_sot INTEGER, away_sot INTEGER,
             home_fouls INTEGER, away_fouls INTEGER, home_corners INTEGER, away_corners INTEGER,
             home_yellow INTEGER, away_yellow INTEGER, home_red INTEGER, away_red INTEGER,
-            home_total_cards INTEGER, away_total_cards INTEGER, home_offsides INTEGER, away_offsides INTEGER,
+            home_offsides INTEGER, away_offsides INTEGER,
             home_formation TEXT DEFAULT '4-3-3', away_formation TEXT DEFAULT '4-3-3'
         )
     """)
@@ -192,8 +222,8 @@ def init_db():
         )
     """)
     conn.close()
+    standardize_existing_team_names()
     return True
-
 
 def save_team_default_lineup(team, formation, players_list):
     conn = get_db_connection()
