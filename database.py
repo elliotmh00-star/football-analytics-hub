@@ -287,14 +287,14 @@ def parse_fbref_html(html_text, competition):
 
     match_id = f"{match_date}_{home_team}_{away_team}"
 
-    def _extract_team_stat(label_kw):
-        for row in soup.select("#team_stats tr, #team_stats_extra div"):
-            txt = row.get_text(" ", strip=True)
-            if label_kw.lower() in txt.lower():
-                nums = re.findall(r"\b(\d+)\b", txt)
-                if len(nums) >= 2:
-                    return int(nums[0]), int(nums[-1])
-        return 0, 0
+def _extract_team_stat(label_kw):
+    for row in soup.select("#team_stats tr, #team_stats_extra div"):
+        txt = row.get_text(" ", strip=True)
+        if label_kw.lower() in txt.lower():
+            nums = re.findall(r"\b(\d+)\b", txt)
+            if len(nums) >= 2:
+                return int(nums[0]), int(nums[-1])
+    return 0, 0
 
     h_sh, a_sh = _extract_team_stat("Shots on Target")
     # Fallback scan for Total Shots, Corners, Fouls, Offsides, Cards
