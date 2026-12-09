@@ -226,7 +226,72 @@ def init_db():
         conn.close()
     except Exception:
         pass
+        conn.execute("""
+        CREATE TABLE IF NOT EXISTS team_lineups (
+            team_name TEXT PRIMARY KEY,
+            players_json TEXT
+        )
+    """)
+
     standardize_existing_team_names()
+
+def save_team_default_lineup(team_name, players_list):
+    import json
+    conn = get_db_connection()
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS team_lineups (
+            team_name TEXT PRIMARY KEY,
+            players_json TEXT
+        )
+    """)
+    conn.execute(
+        "INSERT OR REPLACE INTO team_lineups VALUES (?, ?)",
+        (normalize_team_name(team_name), json.dumps(players_list))
+    )
+    conn.commit()
+    try:
+        conn.close()
+    except Exception:
+        pass
+
+def get_team_default_lineup(team_name):
+    import json
+    conn = get_db_connection()
+    try:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS team_lineups (
+                team_name TEXT PRIMARY KEY,
+                players_json TEXT
+            )
+        """)
+        row = conn.execute(
+            "SELECT players_json FROM team_lineups WHERE team_name = ?",
+            (normalize_team_name(team_name),)
+        ).fetchone()
+        return json.loads(row[0]) if row and row[0] else []
+    except Exception:
+        return []
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+def delete_team_default_lineup(team_name):
+    conn = get_db_connection()
+    try:
+        conn.execute(
+            "DELETE FROM team_lineups WHERE team_name = ?",
+            (normalize_team_name(team_name),)
+        )
+        conn.commit()
+    except Exception:
+        pass
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
 
 def _safe_int(val):
     try:
