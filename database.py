@@ -83,8 +83,16 @@ TEAM_ALIASES = {
 def normalize_team_name(name):
     if not name:
         return name
-    clean = str(name).strip()
-    return TEAM_ALIASES.get(clean, clean)
+    clean = name.strip()
+    key = clean.lower().rstrip(".")
+    aliases = {
+        "shakhtar": "Shakhtar Donetsk",
+        "shakhtar d": "Shakhtar Donetsk",
+        "shakhtar d.": "Shakhtar Donetsk",
+        "shakhtar donetsk": "Shakhtar Donetsk",
+    }
+    return aliases.get(key, clean)
+
 
 def _get_turso_creds():
     url = os.environ.get("TURSO_URL")
@@ -227,15 +235,3 @@ def delete_team_default_lineup(team):
     conn.commit()
     conn.close()
     st.cache_data.clear()
-def normalize_team_name(name):
-    if not name:
-        return name
-    clean = name.strip()
-    key = clean.lower().rstrip(".")
-    aliases = {
-        "shakhtar": "Shakhtar Donetsk",
-        "shakhtar d": "Shakhtar Donetsk",
-        "shakhtar d.": "Shakhtar Donetsk",
-        "shakhtar donetsk": "Shakhtar Donetsk",
-    }
-    return aliases.get(key, clean)
