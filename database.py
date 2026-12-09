@@ -227,19 +227,15 @@ def delete_team_default_lineup(team):
     conn.commit()
     conn.close()
     st.cache_data.clear()
-def standardize_existing_team_names():
-    conn = get_db_connection()
-    for table, cols in [
-        ("fixtures", ["home_team", "away_team"]),
-        ("team_matches", ["home_team", "away_team"]),
-        ("player_matches", ["squad", "opponent"]),
-    ]:
-        rows = conn.execute(f"SELECT rowid, {', '.join(cols)} FROM {table}").fetchall()
-        for r in rows:
-            rowid = r[0]
-            updated = [normalize_team_name(val) if val else val for val in r[1:]]
-            if updated != list(r[1:]):
-                set_clause = ", ".join([f"{c} = ?" for c in cols])
-                conn.execute(f"UPDATE {table} SET {set_clause} WHERE rowid = ?", (*updated, rowid))
-    conn.commit()
-    conn.close()
+def normalize_team_name(name):
+    if not name:
+        return name
+    clean = name.strip()
+    key = clean.lower().rstrip(".")
+    aliases = {
+        "shakhtar": "Shakhtar Donetsk",
+        "shakhtar d": "Shakhtar Donetsk",
+        "shakhtar d.": "Shakhtar Donetsk",
+        "shakhtar donetsk": "Shakhtar Donetsk",
+    }
+    return aliases.get(key, clean)
