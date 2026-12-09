@@ -9,6 +9,12 @@ import streamlit as st
 
 LOCAL_DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "football_stats.db")
 
+COMPETITIONS = [
+    "Premier League", "Champions League", "Europa League",
+    "Conference League", "La Liga", "Serie A", "Bundesliga", "Ligue 1"
+]
+
+
 TEAM_ALIASES = {
     # Premier League
     "arsenal": "Arsenal",
