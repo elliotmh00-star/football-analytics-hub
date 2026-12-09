@@ -72,7 +72,7 @@ TEAM_ALIASES = {
     "ipswich town": "Ipswich",
     "leicester city": "Leicester",
     "leeds united": "Leeds", 
-    "Shakhtar Donetsk": "Shakhtar D."
+    "Shakhtar D.": "Shakhtar Donetsk"
 
 }
 
