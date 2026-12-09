@@ -71,7 +71,8 @@ TEAM_ALIASES = {
     "nottingham forest": "Nottingham Forest",
     "ipswich town": "Ipswich",
     "leicester city": "Leicester",
-    "leeds united": "Leeds",
+    "leeds united": "Leeds", 
+    "Shakhtar Donetsk": "Shakhtar D."
 
 }
 
