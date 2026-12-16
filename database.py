@@ -13,9 +13,9 @@ DB_NAME = "football_stats.db"
 
 COMPETITIONS = [
     "Premier League", "Championship", "League One", "League Two",
-    "FA Cup", "EFL Cup", "Champions League", "Europa League",
-    "Conference League", "La Liga", "Serie A", "Bundesliga",
-    "Ligue 1", "Scottish Premiership", "International / Other"
+    "National League", "FA Cup", "EFL Cup", "Champions League",
+    "Europa League", "Conference League", "La Liga", "Serie A",
+    "Bundesliga", "Ligue 1", "Scottish Premiership", "International / Other"
 ]
 
 TEAM_ALIASES = {
