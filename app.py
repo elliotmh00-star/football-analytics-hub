@@ -696,3 +696,34 @@ elif selected_page == "Database":
     st.dataframe(read_sql_df("SELECT * FROM team_matches ORDER BY date DESC"), use_container_width=True)
     st.subheader("Player Match Logs")
     st.dataframe(read_sql_df("SELECT * FROM player_matches ORDER BY date DESC, squad, minutes DESC"), use_container_width=True)
+        if st.button("🧹 Remove Mis-Tagged Premier League Duplicates (Lower Leagues)"):
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("""
+            DELETE FROM fixtures
+            WHERE competition = 'Premier League'
+              AND EXISTS (
+                  SELECT 1 FROM fixtures f2
+                  WHERE f2.competition IN ('Championship', 'League One', 'League Two', 'National League')
+                    AND f2.date = fixtures.date
+                    AND f2.home_team = fixtures.home_team
+                    AND f2.away_team = fixtures.away_team
+              )
+        """)
+        c.execute("""
+            DELETE FROM team_matches
+            WHERE competition = 'Premier League'
+              AND EXISTS (
+                  SELECT 1 FROM team_matches tm2
+                  WHERE tm2.competition IN ('Championship', 'League One', 'League Two', 'National League')
+                    AND tm2.date = team_matches.date
+                    AND tm2.home_team = team_matches.home_team
+                    AND tm2.away_team = team_matches.away_team
+              )
+        """)
+        conn.commit()
+        conn.close()
+        st.success("✅ Removed all mis-tagged Premier League duplicates!")
+        st.rerun()
+
+
