@@ -696,7 +696,7 @@ elif selected_page == "Database":
     st.dataframe(read_sql_df("SELECT * FROM team_matches ORDER BY date DESC"), use_container_width=True)
     st.subheader("Player Match Logs")
     st.dataframe(read_sql_df("SELECT * FROM player_matches ORDER BY date DESC, squad, minutes DESC"), use_container_width=True)
-        if st.button("🧹 Remove Mis-Tagged Premier League Duplicates (Lower Leagues)"):
+if st.button("🧹 Remove Mis-Tagged Premier League Duplicates (Lower Leagues)"):
         conn = get_db_connection()
         c = conn.cursor()
         c.execute("""
