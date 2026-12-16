@@ -1,7 +1,9 @@
 import re
 import sqlite3
+
 from bs4 import BeautifulSoup, Comment
-from database import get_db_connection, normalize_team_name
+from database import get_db_connection, normalize_team_name, init_db
+
 
 def extract_match_id(text):
     match = re.search(r"/matches/([a-zA-Z0-9]{8})/", text)
