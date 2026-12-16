@@ -171,48 +171,61 @@ def parse_fbref_html(html_content, competition, manual_id=None):
     conn.close()
     return f"Imported: {home_team} {home_goals}-{away_goals} {away_team} ({competition}) | Ref: {referee}"
 
+LOWER_GOAL_ONLY_LEAGUES = {"Championship", "League One", "League Two", "National League"}
+
 def parse_fbref_fixtures_html(html_text, competition):
     soup = BeautifulSoup(html_text, "html.parser")
-    table = soup.find("table", id=re.compile(r"sched_")) or soup.find("table")
-    if not table:
-        raise ValueError("Could not find the Scores & Fixtures table in the pasted HTML.")
-
     conn = get_db_connection()
     c = conn.cursor()
-    count = 0
+    fix_count = 0
+    res_count = 0
 
-    for row in table.find_all("tr"):
-        if "thead" in row.get("class", []) or "spacer" in row.get("class", []):
+    for tr in soup.select("table.stats_table tbody tr"):
+        if "thead" in tr.get("class", []) or "spacer" in tr.get("class", []):
             continue
-        date_cell = row.find(["td", "th"], {"data-stat": "date"})
-        home_cell = row.find(["td", "th"], {"data-stat": "home_team"})
-        away_cell = row.find(["td", "th"], {"data-stat": "away_team"})
-        if not date_cell or not home_cell or not away_cell:
+        dt_cell = tr.find(["td", "th"], {"data-stat": "date"})
+        tm_cell = tr.find("td", {"data-stat": "start_time"})
+        hm_cell = tr.find("td", {"data-stat": "home_team"})
+        aw_cell = tr.find("td", {"data-stat": "away_team"})
+        sc_cell = tr.find("td", {"data-stat": "score"})
+        ref_cell = tr.find("td", {"data-stat": "referee"})
+
+        if not dt_cell or not hm_cell or not aw_cell:
             continue
 
-        f_date = date_cell.get_text(strip=True)
-        home_team = normalize_team_name(home_cell.get_text(strip=True))
-        away_team = normalize_team_name(away_cell.get_text(strip=True))
-        if not f_date or not home_team or not away_team or f_date == "Date":
+        d_str = dt_cell.get_text(strip=True)
+        ht = normalize_team_name(hm_cell.get_text(strip=True))
+        at = normalize_team_name(aw_cell.get_text(strip=True))
+        if not d_str or not ht or not at:
             continue
 
-        time_cell = row.find(["td", "th"], {"data-stat": "start_time"})
-        ref_cell = row.find(["td", "th"], {"data-stat": "referee"})
-        f_time = time_cell.get_text(strip=True)[:5] if time_cell and time_cell.get_text(strip=True) else "15:00"
-        ref = ref_cell.get_text(strip=True) if ref_cell and ref_cell.get_text(strip=True) else "TBA"
+        t_str = tm_cell.get_text(strip=True)[:5] if tm_cell and tm_cell.get_text(strip=True) else "15:00"
+        raw_score = sc_cell.get_text(strip=True) if sc_cell else ""
+        ref_str = ref_cell.get_text(strip=True) if ref_cell and ref_cell.get_text(strip=True) else "Unknown"
 
-        # Remove any previous unplayed entry for this exact matchup in case the date moved
-        c.execute(
-            "DELETE FROM fixtures WHERE competition = ? AND home_team = ? AND away_team = ?",
-            (competition, home_team, away_team)
-        )
-        fkey = f"{f_date}_{home_team}_{away_team}".replace(" ", "_")
-        c.execute("INSERT OR REPLACE INTO fixtures VALUES (?, ?, ?, ?, ?, ?, ?)",
-                  (fkey, f_date, f_time, competition, home_team, away_team, ref))
-        count += 1
+        # Check if this row is a completed result (e.g. "2–1" or "0-0")
+        m_sc = re.match(r"^(\d+)\s*[–-]\s*(\d+)$", raw_score)
+        if m_sc:
+            hg, ag = int(m_sc.group(1)), int(m_sc.group(2))
+            mid = f"{d_str}_{ht}_{at}"
+            c.execute("""
+                INSERT OR REPLACE INTO team_matches (
+                    match_id, date, competition, referee, home_team, away_team,
+                    home_goals, away_goals, home_shots, away_shots, home_sot, away_sot,
+                    home_fouls, away_fouls, home_corners, away_corners,
+                    home_yellow, away_yellow, home_red, away_red, home_offsides, away_offsides
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+            """, (mid, d_str, competition, ref_str, ht, at, hg, ag))
+            res_count += 1
+        else:
+            fkey = f"{d_str}_{competition}_{ht}_{at}"
+            c.execute(
+                "INSERT OR REPLACE INTO fixtures (fixture_key, date, time, competition, home_team, away_team, referee) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (fkey, d_str, t_str, competition, ht, at, ref_str)
+            )
+            fix_count += 1
 
     conn.commit()
     conn.close()
-    if count == 0:
-        raise ValueError("No fixtures were parsed. Make sure you copied the full page source.")
-    return f"Imported/updated {count} fixtures for {competition}!"
+    return f"Imported {fix_count} upcoming fixtures and {res_count} completed match results/goals for {competition}!"
+
