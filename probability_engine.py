@@ -222,7 +222,10 @@ def generate_slate_accumulator_feeds(slate_df, df_pool, calc_poisson_fn, venue_s
             continue
 
         def add_item(cat, title, h_lbl, h_dots, h_pct, a_lbl, a_dots, a_pct, pois_pct, exp_txt):
+            if comp in {"Championship", "League One", "League Two", "National League"} and cat not in ("Result", "Goals"):
+                return
             comb_hr = round((h_pct + a_pct) / 2.0, 0)
+
             items.append({
                 "time": tm, "fixture": f"{ht} v {at}", "comp": comp,
                 "category": cat, "title": title,
