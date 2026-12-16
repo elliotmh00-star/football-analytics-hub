@@ -40,13 +40,17 @@ def generate_all_market_probabilities(df, home_team, away_team, pois):
         return pd.DataFrame()
 
     def exp_pair(hc, ac):
-        ah, aa = max(df[hc].mean(), 0.1), max(df[ac].mean(), 0.1)
-        hh, aw = df[df["home_team"] == home_team], df[df["away_team"] == away_team]
+        sub_df = df[(df[hc] + df[ac]) > 0]
+        if sub_df.empty:
+            sub_df = df
+        ah, aa = max(sub_df[hc].mean(), 0.1), max(sub_df[ac].mean(), 0.1)
+        hh, aw = sub_df[sub_df["home_team"] == home_team], sub_df[sub_df["away_team"] == away_team]
         hatt = (hh[hc].mean() / ah) if (not hh.empty and not pd.isna(hh[hc].mean())) else 1.0
         hdef = (hh[ac].mean() / aa) if (not hh.empty and not pd.isna(hh[ac].mean())) else 1.0
         aatt = (aw[ac].mean() / aa) if (not aw.empty and not pd.isna(aw[ac].mean())) else 1.0
         adef = (aw[hc].mean() / ah) if (not aw.empty and not pd.isna(aw[hc].mean())) else 1.0
         return max(hatt * adef * ah, 0.05), max(aatt * hdef * aa, 0.05)
+
 
     hg, ag = pois["hg_exp"], pois["ag_exp"]
     hs, as_ = exp_pair("home_shots", "away_shots")
