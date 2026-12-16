@@ -111,6 +111,9 @@ if selected_page == "Stat Pack":
     st.title("📋 Fixture Stat Pack & Expected Stats")
     sel_date_str = render_week_date_bar("sp")
     fix_df = get_unplayed_fixtures()
+    LOWER_LEAGUES = {"Championship", "League One", "League Two", "National League"}
+    if not fix_df.empty:
+        fix_df = fix_df[~fix_df["competition"].isin(LOWER_LEAGUES)]
     df_all = load_team_data("All Competitions")
 
     if df_all.empty:
