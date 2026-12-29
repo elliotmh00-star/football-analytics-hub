@@ -252,7 +252,9 @@ elif selected_page == "Probabilities":
     home_team, away_team, f_date, f_time, f_comp, default_ref = chosen["home_team"], chosen["away_team"], chosen["date"], chosen["time"], chosen["competition"], chosen["referee"]
 
     avail_pools = get_available_pools_for_teams(df_all, home_team, away_team)
-    model_pool = c2.selectbox("Stats Database Pool", avail_pools, key="prob_pool")
+    pool_idx = avail_pools.index("Premier League") if "Premier League" in avail_pools else 0
+    model_pool = c2.selectbox("Stats Database Pool", avail_pools, index=pool_idx, key="prob_pool")
+
 
     df_pool, p_pool = load_team_data(model_pool), load_player_data(model_pool)
     pois = calculate_match_poisson(df_pool, home_team, away_team, default_ref)
