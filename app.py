@@ -320,7 +320,7 @@ elif selected_page == "Probabilities":
     )
     st.markdown(shortlist_html, unsafe_allow_html=True)
 
-    max_rows = max(min(len(m_100), 12) + min(len(m_80), 12), min(len(p_100), 12) + min(len(p_80), 12), 6)
+    max_rows = max(len(m_100) + len(m_80), len(p_100) + len(p_80), 6)
     dyn_height = 290 + (max_rows * 31)
     if st.button("📸 Prepare 100% & 80%+ Shortlist PNG", type="primary"):
         png_data = html_to_png_bytes(shortlist_html, width=1240, height=dyn_height)
