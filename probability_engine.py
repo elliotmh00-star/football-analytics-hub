@@ -154,7 +154,7 @@ def build_100_pct_shortlist_html(home_team, away_team, comp, f_date, f_time, m_1
             f"<td style='padding:5px;font-size:11px;'>{r['Home L5 Hit Rate']}</td>"
             f"<td style='padding:5px;font-size:11px;'>{r['Away L5 Hit Rate']}</td>"
             f"<td style='padding:5px;'>{badge(r['Poisson %'])}</td></tr>"
-            for _, r in df_sub.head(12).iterrows()
+            for _, r in df_sub.iterrows():
         ])
 
     def render_p_rows(df_sub, empty_msg):
@@ -167,7 +167,7 @@ def build_100_pct_shortlist_html(home_team, away_team, comp, f_date, f_time, m_1
             f"<td style='padding:5px;'>{r['Last 5']}</td>"
             f"<td style='padding:5px;color:#475569;'>{r['Season Avg']:.2f}</td>"
             f"<td style='padding:5px;'>{badge(r['Poisson %'])}</td></tr>"
-            for _, r in df_sub.head(12).iterrows()
+            for _, r in df_sub.iterrows():
         ])
 
     sl_css = (
