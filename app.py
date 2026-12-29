@@ -243,7 +243,8 @@ elif selected_page == "Probabilities":
 
     c_comp, c1, c2 = st.columns([1.2, 2.3, 1.2])
     day_comps = ["All Competitions"] + sorted(day_fix["competition"].dropna().unique().tolist())
-    sel_day_comp = c_comp.selectbox("🏆 Competition", day_comps, key="prob_day_comp")
+    default_idx = day_comps.index("Premier League") if "Premier League" in day_comps else 0
+    sel_day_comp = c_comp.selectbox("🏆 Competition", day_comps, index=default_idx, key="prob_day_comp")
     filtered_day_fix = day_fix if sel_day_comp == "All Competitions" else day_fix[day_fix["competition"] == sel_day_comp]
 
     labels = [f"{r['time']} | {r['home_team']} vs {r['away_team']} ({r['competition']})" for _, r in filtered_day_fix.iterrows()]
