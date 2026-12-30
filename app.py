@@ -277,14 +277,22 @@ elif selected_page == "Probabilities":
     if search_txt.strip():
         view_df = view_df[view_df["Market"].str.contains(search_txt.strip(), case=False, na=False)]
     export_df = view_df.copy()
-    # Append Match Odds (1X2) rows if prob_res / match outcome dict exists on this page
-    if "res" in locals() and isinstance(res, dict):
-        extra_1x2 = pd.DataFrame([
-            {"Market": f"Match Result - {home_team} (Home)", "Poisson %": round(res.get("home_win", 0) * 100, 1)},
-            {"Market": "Match Result - Draw", "Poisson %": round(res.get("draw", 0) * 100, 1)},
-            {"Market": f"Match Result - {away_team} (Away)", "Poisson %": round(res.get("away_win", 0) * 100, 1)},
-        ])
-        export_df = pd.concat([extra_1x2, export_df], ignore_index=True)
+    pois_res = calculate_match_poisson(df_pool, home_team, away_team, sel_ref)
+    if isinstance(pois_res, dict):
+        # Support standard key names returned by calculate_match_poisson
+        h_p = pois_res.get("home_win", pois_res.get("home_prob", pois_res.get("p_home", 0)))
+        d_p = pois_res.get("draw", pois_res.get("draw_prob", pois_res.get("p_draw", 0)))
+        a_p = pois_res.get("away_win", pois_res.get("away_prob", pois_res.get("p_away", 0)))
+        # Convert 0-1 floats to percentages if needed
+        if h_p <= 1.0 and d_p <= 1.0 and a_p <= 1.0:
+            h_p, d_p, a_p = h_p * 100.0, d_p * 100.0, a_p * 100.0
+        if (h_p + d_p + a_p) > 0:
+            extra_1x2 = pd.DataFrame([
+                {"Market": f"Match Result - {home_team} (Home)", "Poisson %": round(h_p, 1)},
+                {"Market": "Match Result - Draw", "Poisson %": round(d_p, 1)},
+                {"Market": f"Match Result - {away_team} (Away)", "Poisson %": round(a_p, 1)},
+            ])
+            export_df = pd.concat([extra_1x2, export_df], ignore_index=True)
 
     export_df.insert(0, "Match", f"{home_team} vs {away_team}")
     st.download_button(
@@ -293,6 +301,7 @@ elif selected_page == "Probabilities":
         file_name=f"All_Markets_{home_team}_vs_{away_team}.csv".replace(" ", "_"),
         mime="text/csv"
     )
+
 
     rows_html = ""
     for _, r in view_df.head(60).iterrows():
