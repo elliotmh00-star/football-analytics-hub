@@ -277,7 +277,7 @@ elif selected_page == "Probabilities":
     if search_txt.strip():
         view_df = view_df[view_df["Market"].str.contains(search_txt.strip(), case=False, na=False)]
     export_df = view_df.copy()
-    pois_res = calculate_match_poisson(df_pool, home_team, away_team, sel_ref)
+    pois_res = calculate_match_poisson(df_pool, home_team, away_team, default_ref)
     if isinstance(pois_res, dict):
         # Support standard key names returned by calculate_match_poisson
         h_p = pois_res.get("home_win", pois_res.get("home_prob", pois_res.get("p_home", 0)))
