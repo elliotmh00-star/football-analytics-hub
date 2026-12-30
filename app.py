@@ -276,6 +276,15 @@ elif selected_page == "Probabilities":
         view_df = view_df[view_df["Stat"] == stat_filter]
     if search_txt.strip():
         view_df = view_df[view_df["Market"].str.contains(search_txt.strip(), case=False, na=False)]
+    export_df = view_df.copy()
+    export_df.insert(0, "Match", f"{home_team} vs {away_team}")
+    st.download_button(
+        "📥 Export All Markets CSV (for Betfair Analyzer)",
+        data=export_df.to_csv(index=False).encode("utf-8"),
+        file_name=f"All_Markets_{home_team}_vs_{away_team}.csv".replace(" ", "_"),
+        mime="text/csv"
+    )
+
 
     rows_html = ""
     for _, r in view_df.head(60).iterrows():
@@ -365,6 +374,7 @@ elif selected_page == "Probabilities":
         )
     else:
         st.info("Click **⚡ Sync Match Odds** (or paste the Bet Builder page source above) to generate a combination.")
+
 elif selected_page == "Accumulator":
     st.title("🎯 Hit Rate & Poisson Accumulator & Bet Builder")
     sel_date_str = render_week_date_bar("acc")
