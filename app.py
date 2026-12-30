@@ -277,6 +277,15 @@ elif selected_page == "Probabilities":
     if search_txt.strip():
         view_df = view_df[view_df["Market"].str.contains(search_txt.strip(), case=False, na=False)]
     export_df = view_df.copy()
+    # Append Match Odds (1X2) rows if prob_res / match outcome dict exists on this page
+    if "res" in locals() and isinstance(res, dict):
+        extra_1x2 = pd.DataFrame([
+            {"Market": f"Match Result - {home_team} (Home)", "Poisson %": round(res.get("home_win", 0) * 100, 1)},
+            {"Market": "Match Result - Draw", "Poisson %": round(res.get("draw", 0) * 100, 1)},
+            {"Market": f"Match Result - {away_team} (Away)", "Poisson %": round(res.get("away_win", 0) * 100, 1)},
+        ])
+        export_df = pd.concat([extra_1x2, export_df], ignore_index=True)
+
     export_df.insert(0, "Match", f"{home_team} vs {away_team}")
     st.download_button(
         "📥 Export All Markets CSV (for Betfair Analyzer)",
@@ -284,7 +293,6 @@ elif selected_page == "Probabilities":
         file_name=f"All_Markets_{home_team}_vs_{away_team}.csv".replace(" ", "_"),
         mime="text/csv"
     )
-
 
     rows_html = ""
     for _, r in view_df.head(60).iterrows():
